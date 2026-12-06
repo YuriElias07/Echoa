@@ -1,0 +1,81 @@
+name: TestFlight
+
+on:
+  push:
+    branches: [developer, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: echoa-testflight
+  queue: max
+
+jobs:
+  upload:
+    if: >-
+      (github.ref == 'refs/heads/developer' || github.ref == 'refs/heads/main') &&
+      github.event.deleted != true
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+
+    steps:
+      - name: Check out the branch commit
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Archive and upload to TestFlight
+        shell: bash
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+
+          if [[ -z "$ASC_KEY_ID" || -z "$ASC_ISSUER_ID" || -z "$ASC_PRIVATE_KEY" ]]; then
+            echo "::error::Set ASC_KEY_ID, ASC_ISSUER_ID and ASC_PRIVATE_KEY in GitHub Actions secrets."
+            exit 1
+          fi
+
+          umask 077
+          work_dir="$(mktemp -d "$RUNNER_TEMP/echoa-testflight.XXXXXX")"
+          trap 'rm -rf "$work_dir"' EXIT
+
+          key_path="$work_dir/AuthKey_${ASC_KEY_ID}.p8"
+          printf '%s\n' "$ASC_PRIVATE_KEY" > "$key_path"
+          unset ASC_PRIVATE_KEY
+
+          auth=(
+            -allowProvisioningUpdates
+            -authenticationKeyPath "$key_path"
+            -authenticationKeyID "$ASC_KEY_ID"
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          )
+
+          xcodebuild -version
+          xcodebuild archive \
+            -project Echoa.xcodeproj \
+            -scheme Echoa \
+            -configuration Release \
+            -destination 'generic/platform=visionOS' \
+            -archivePath "$work_dir/Echoa.xcarchive" \
+            CURRENT_PROJECT_VERSION="${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}" \
+            "${auth[@]}"
+
+          app="$work_dir/Echoa.xcarchive/Products/Applications/Echoa.app"
+          icon="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIcons:CFBundlePrimaryIcon' "$app/Info.plist" || true)"
+          if [[ "$icon" != AppIcon || ! -s "$app/Assets.car" ]]; then
+            echo "::error::The visionOS archive is missing the AppIcon asset or its primary icon metadata."
+            exit 1
+          fi
+
+          xcodebuild -exportArchive \
+            -archivePath "$work_dir/Echoa.xcarchive" \
+            -exportPath "$work_dir/export" \
+            -exportOptionsPlist .github/TestFlightExportOptions.plist \
+            "${auth[@]}"

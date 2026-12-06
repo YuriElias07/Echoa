@@ -2,7 +2,7 @@ import SwiftUI
 
 @main
 struct EchoaApp: App {
-    @State private var appModel = AppModel()
+    @State private var appModel = AppViewModel()
 
     var body: some Scene {
         WindowGroup {
@@ -10,6 +10,7 @@ struct EchoaApp: App {
         }
         ImmersiveSpace(id: appModel.immersiveSpaceID) {
             ImmersiveView().environment(appModel)
+                .preferredSurroundingsEffect(.dim(intensity: 0.2))
                 .onAppear { appModel.immersiveSpaceState = .open }
                 .onDisappear { appModel.immersiveSpaceState = .closed }
         }

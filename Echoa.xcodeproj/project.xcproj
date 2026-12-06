@@ -47,6 +47,19 @@
       "product-type": "application",
       "build-phases": [
         "compile-sources",
+        {
+          "kind": "script",
+          "name": "SwiftLint",
+          "input-paths": [
+            "$(SRCROOT)/Echoa",
+            "$(SRCROOT)/EchoaTests",
+            "$(SRCROOT)/.swiftlint.yml",
+            "$(SRCROOT)/.swiftlint-baseline.json",
+          ],
+          "run-on-every-build": true,
+          "shell": "/bin/sh",
+          "script": "export PATH=\"/opt/homebrew/bin:/usr/local/bin:$PATH\"\nif ! command -v swiftlint >/dev/null 2>&1; then\n  echo \"warning: SwiftLint indisponível. Instale com brew install swiftlint.\"\n  exit 0\nfi\ncd \"$SRCROOT\" || exit 1\nexec swiftlint lint --quiet --no-cache --config .swiftlint.yml\n",
+        },
         "frameworks",
         "resources",
       ],
