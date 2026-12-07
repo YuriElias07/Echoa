@@ -1,0 +1,47 @@
+desc "Submit the exact visionOS build uploaded by the stable GitHub Release"
+lane :submit_store_release do
+  api_key = app_store_connect_api_key(
+    key_id: ENV.fetch("ASC_KEY_ID"),
+    issuer_id: ENV.fetch("ASC_ISSUER_ID"),
+    key_filepath: ENV.fetch("ECHOA_ASC_KEY_PATH")
+  )
+  bundle_id = ENV.fetch("ECHOA_BUNDLE_ID")
+  app_version = ENV.fetch("ECHOA_APP_VERSION")
+  build_number = ENV.fetch("ECHOA_BUILD_NUMBER")
+  platform = Spaceship::ConnectAPI::Platform.map("xros")
+  app = Spaceship::ConnectAPI::App.find(bundle_id)
+  UI.user_error!("App not found in App Store Connect: #{bundle_id}") unless app
+
+  version = app.get_edit_app_store_version(platform: platform)
+  unless version && Gem::Version.new(version.version_string) == Gem::Version.new(app_version)
+    UI.user_error!("Prepare the visionOS App Store version #{app_version} before publishing the stable GitHub Release.")
+  end
+
+  build = FastlaneCore::BuildWatcher.wait_for_build_processing_to_be_complete(
+    app_id: app.id,
+    platform: platform,
+    app_version: app_version,
+    build_version: build_number,
+    timeout_duration: 1_800,
+    return_spaceship_testflight_build: false
+  )
+
+  unless version.release_type == Spaceship::ConnectAPI::AppStoreVersion::ReleaseType::AFTER_APPROVAL
+    version.update(attributes: { release_type: Spaceship::ConnectAPI::AppStoreVersion::ReleaseType::AFTER_APPROVAL })
+  end
+
+  deliver(
+    api_key: api_key,
+    app_identifier: bundle_id,
+    platform: "xros",
+    app_version: build.app_version,
+    build_number: build.version,
+    skip_app_version_update: true,
+    skip_binary_upload: true,
+    skip_metadata: true,
+    skip_screenshots: true,
+    run_precheck_before_submit: false,
+    force: true,
+    submit_for_review: true
+  )
+end
