@@ -14,9 +14,6 @@
     {
       "kind": "folder",
       "path": "Echoa",
-      "opaque-folders": [
-        "Resources/Ground",
-      ],
       "target-membership": [
         "Echoa",
       ],

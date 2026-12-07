@@ -23,7 +23,10 @@ enum ShimmerRibbon {
         let ribbon = ModelEntity()
         if let mesh = makeMesh(lengthFraction: lengthFraction) {
             var satin = PhysicallyBasedMaterial()
-            satin.baseColor = .init(tint: UIColor(red: 0.76, green: 0.40, blue: 0.37, alpha: 1))
+            let lavender = UIColor(red: 0.68, green: 0.53, blue: 0.89, alpha: 1)
+            satin.baseColor = .init(tint: lavender)
+            satin.emissiveColor = .init(color: lavender)
+            satin.emissiveIntensity = 0.35
             satin.metallic = 0.42
             satin.roughness = 0.38
             ribbon.model = ModelComponent(mesh: mesh, materials: [satin])
@@ -34,7 +37,7 @@ enum ShimmerRibbon {
     static func makeMesh(lengthFraction: Float) -> MeshResource? {
         let segments = 96
         let turns: Float = 1.65
-        let height: Float = 0.42
+        let height = Self.height
         let thickness: Float = 0.004
         var positions: [SIMD3<Float>] = []
         var normals: [SIMD3<Float>] = []
