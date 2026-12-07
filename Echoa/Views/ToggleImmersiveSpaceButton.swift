@@ -9,7 +9,7 @@ import SwiftUI
 
 struct ToggleImmersiveSpaceButton: View {
 
-    @Environment(AppModel.self) private var appModel
+    @Environment(AppViewModel.self) private var appModel
 
     @Environment(\.dismissImmersiveSpace) private var dismissImmersiveSpace
     @Environment(\.openImmersiveSpace) private var openImmersiveSpace

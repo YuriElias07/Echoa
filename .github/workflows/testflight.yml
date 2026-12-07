@@ -1,0 +1,145 @@
+name: TestFlight
+
+on:
+  push:
+    branches: [developer, main]
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: echoa-testflight
+  queue: max
+
+jobs:
+  route:
+    if: >-
+      github.event_name == 'release' ||
+      ((github.ref == 'refs/heads/developer' || github.ref == 'refs/heads/main') &&
+      github.event.deleted != true)
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.destination.outputs.version }}
+      app_store: ${{ steps.destination.outputs.app_store }}
+    steps:
+      - name: Resolve release destination
+        id: destination
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          IS_PRERELEASE: ${{ github.event.release.prerelease }}
+        run: |
+          set -euo pipefail
+          version=""
+          app_store=false
+          if [[ "$GITHUB_EVENT_NAME" == release ]]; then
+            if [[ "$RELEASE_TAG" =~ ^(rc-[1-9][0-9]*\.)?echoa_v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+              prefix="${BASH_REMATCH[1]}"
+              version="${BASH_REMATCH[2]}.${BASH_REMATCH[3]}.${BASH_REMATCH[4]}"
+            else
+              echo "::error::Use rc-1.echoa_v1.0.0 for TestFlight or echoa_v1.0.0 for the App Store."
+              exit 1
+            fi
+
+            if [[ -z "$prefix" ]]; then
+              if [[ "$IS_PRERELEASE" == true ]]; then
+                echo "::error::A stable tag must be published as a regular release."
+                exit 1
+              fi
+              app_store=true
+            fi
+          fi
+          printf 'version=%s\napp_store=%s\n' "$version" "$app_store" >> "$GITHUB_OUTPUT"
+
+  checks:
+    needs: route
+    uses: ./.github/workflows/checks.yml
+
+  upload:
+    needs: [route, checks]
+    runs-on: xcode-27
+    timeout-minutes: 60
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+
+    steps:
+      - name: Check out the branch commit
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Archive, upload, and submit stable releases
+        shell: bash
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+          ECHOA_APP_VERSION: ${{ needs.route.outputs.version }}
+          ECHOA_SUBMIT_TO_STORE: ${{ needs.route.outputs.app_store }}
+        run: |
+          set -euo pipefail
+
+          if [[ -z "$ASC_KEY_ID" || -z "$ASC_ISSUER_ID" || -z "$ASC_PRIVATE_KEY" ]]; then
+            echo "::error::Set ASC_KEY_ID, ASC_ISSUER_ID and ASC_PRIVATE_KEY in GitHub Actions secrets."
+            exit 1
+          fi
+
+          umask 077
+          work_dir="$(mktemp -d "$RUNNER_TEMP/echoa-testflight.XXXXXX")"
+          trap 'rm -rf "$work_dir"' EXIT
+
+          key_path="$work_dir/AuthKey_${ASC_KEY_ID}.p8"
+          printf '%s\n' "$ASC_PRIVATE_KEY" > "$key_path"
+          unset ASC_PRIVATE_KEY
+
+          auth=(
+            -allowProvisioningUpdates
+            -authenticationKeyPath "$key_path"
+            -authenticationKeyID "$ASC_KEY_ID"
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          )
+
+          build_number="${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
+          build_settings=("CURRENT_PROJECT_VERSION=$build_number")
+          if [[ -n "$ECHOA_APP_VERSION" ]]; then
+            build_settings+=("MARKETING_VERSION=$ECHOA_APP_VERSION")
+          fi
+
+          xcodebuild -version
+          xcodebuild archive \
+            -project Echoa.xcodeproj \
+            -scheme Echoa \
+            -configuration Release \
+            -destination 'generic/platform=visionOS' \
+            -archivePath "$work_dir/Echoa.xcarchive" \
+            "${build_settings[@]}" \
+            "${auth[@]}"
+
+          app="$work_dir/Echoa.xcarchive/Products/Applications/Echoa.app"
+          icon="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIcons:CFBundlePrimaryIcon' "$app/Info.plist" || true)"
+          if [[ "$icon" != AppIcon || ! -s "$app/Assets.car" ]]; then
+            echo "::error::The visionOS archive is missing the AppIcon asset or its primary icon metadata."
+            exit 1
+          fi
+
+          if [[ ! -s "$app/pad-continuo.wav" ]]; then
+            echo "::error::The visionOS archive is missing pad-continuo.wav."
+            exit 1
+          fi
+
+          xcodebuild -exportArchive \
+            -archivePath "$work_dir/Echoa.xcarchive" \
+            -exportPath "$work_dir/export" \
+            -exportOptionsPlist .github/TestFlightExportOptions.plist \
+            "${auth[@]}"
+
+
+          if [[ "$ECHOA_SUBMIT_TO_STORE" == true ]]; then
+            export ECHOA_ASC_KEY_PATH="$key_path"
+            export ECHOA_BUNDLE_ID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")"
+            export ECHOA_BUILD_NUMBER="$build_number"
+            fastlane submit_store_release
+          fi

@@ -1,0 +1,6 @@
+included:
+  - Echoa
+  - EchoaTests
+
+reporter: xcode
+baseline: .swiftlint-baseline.json
