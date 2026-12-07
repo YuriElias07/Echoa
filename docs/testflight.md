@@ -2,6 +2,8 @@
 
 O workflow [TestFlight](../.github/workflows/testflight.yml) executa o mesmo archive Release de visionOS e o mesmo envio ao App Store Connect para `developer` e `main`. O gatilho é o push na branch de destino, que também acontece quando um pull request é integrado. Para publicar só após merges de PR, configure a exigência de pull request nas regras das duas branches. Os envios ficam em fila para usar a numeração de builds do App Store Connect.
 
+O workflow [Echoa checks](../.github/workflows/checks.yml) roda SwiftLint em modo estrito e compila e executa `EchoaTests` no simulador em PRs para as duas branches. O TestFlight reutiliza esses checks no commit que vai publicar. Antes do upload, ele também confere o ícone principal e a presença do `pad-continuo.wav` no archive.
+
 ## Configuração inicial
 
 1. Confirme que o app `yurielias.Echoa` existe no App Store Connect e pertence à equipe Apple Developer definida no projeto.

@@ -13,7 +13,14 @@ concurrency:
   queue: max
 
 jobs:
+  checks:
+    if: >-
+      (github.ref == 'refs/heads/developer' || github.ref == 'refs/heads/main') &&
+      github.event.deleted != true
+    uses: ./.github/workflows/checks.yml
+
   upload:
+    needs: checks
     if: >-
       (github.ref == 'refs/heads/developer' || github.ref == 'refs/heads/main') &&
       github.event.deleted != true
@@ -71,6 +78,11 @@ jobs:
           icon="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIcons:CFBundlePrimaryIcon' "$app/Info.plist" || true)"
           if [[ "$icon" != AppIcon || ! -s "$app/Assets.car" ]]; then
             echo "::error::The visionOS archive is missing the AppIcon asset or its primary icon metadata."
+            exit 1
+          fi
+
+          if [[ ! -s "$app/pad-continuo.wav" ]]; then
+            echo "::error::The visionOS archive is missing pad-continuo.wav."
             exit 1
           fi
 

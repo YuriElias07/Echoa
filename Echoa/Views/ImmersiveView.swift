@@ -188,9 +188,9 @@ struct ImmersiveView: View {
         switch interaction {
         case .volume(let initial, let direction, let travel):
             let change = Double(simd_dot(displacement, direction) / travel)
-            model.layers[id].volume = min(1, max(0, initial + change))
+            model.layers[id].volume = initial + change
         case .cutoff(let initial, let right):
-            model.layers[id].cutoff = min(1, max(0, initial + simd_dot(displacement, right) / 0.16))
+            model.layers[id].cutoff = initial + simd_dot(displacement, right) / 0.16
         default:
             break
         }
