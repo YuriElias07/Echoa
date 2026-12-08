@@ -1,4 +1,3 @@
-import RealityKit
 import SwiftUI
 
 @MainActor
@@ -42,7 +41,6 @@ final class AppViewModel {
             name: "Haunting",
             filename: "haunting-sounds",
             initialPosition: [0.00, 1.00, -1.25],
-            fileExtension: "wav",
             playback: .followsMovement,
             reverbLevel: -6,
             echoFeedback: 0.75,
@@ -53,12 +51,17 @@ final class AppViewModel {
     func startAmbientSound() { ambient.start() }
     var isAmbientPlaying: Bool { ambient.isPlaying }
     func restorePositions() { resetCount += 1 }
+
+    func indexOfLayer(id: Int) -> Int? {
+        layers.firstIndex { $0.id == id }
+    }
+
     func toggleLayer(id: Int) {
-        guard let index = layers.firstIndex(where: { $0.id == id }),
+        guard let index = indexOfLayer(id: id),
             layers[index].isAvailable
         else { return }
         layers[index].isOn.toggle()
     }
 
-    var resetCount = 0
+    private(set) var resetCount = 0
 }

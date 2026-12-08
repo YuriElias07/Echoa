@@ -4,8 +4,8 @@ import simd
 @MainActor
 final class SpatialScene {
     let audio = SpatialAudioService()
-    var entities: [Int: ModelEntity] = [:]
-    var visuals: [Int: Entity] = [:]
+    private(set) var entities: [Int: ModelEntity] = [:]
+    private var visuals: [Int: Entity] = [:]
     var curtains: [Entity] = []
     private var lastReset = 0
     private var restTransforms: [Int: Transform] = [:]
@@ -59,7 +59,10 @@ final class SpatialScene {
             if layer.id == 0 { balance?.setVolume(layer.volume) }
             if layer.id == 2 { reverse?.setVolume(layer.volume) }
             if layer.id == 1 { waveTrack?.activityTarget = layer.isOn ? 0.15 + 0.85 * layer.cutoff : 0 }
-            visual.components.set(OpacityComponent(opacity: layer.isOn ? 1 : 0.62))
+            let opacity: Float = layer.isOn ? 1 : 0.62
+            if visual.components[OpacityComponent.self]?.opacity != opacity {
+                visual.components.set(OpacityComponent(opacity: opacity))
+            }
             audio.update(layer)
             if lastReset != resetCount { entity.position = layer.initialPosition }
         }

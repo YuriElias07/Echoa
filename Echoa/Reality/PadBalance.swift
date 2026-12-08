@@ -15,8 +15,12 @@ final class PadBalance {
     var barDirection: SIMD3<Float> { pivot.orientation(relativeTo: nil).act([1, 0, 0]) }
 
     init(volume: Double) {
-        let porcelain = Self.material(UIColor(red: 0.82, green: 0.91, blue: 0.92, alpha: 1))
-        let coral = Self.material(UIColor(red: 0.95, green: 0.36, blue: 0.28, alpha: 1))
+        let porcelain = PhysicallyBasedMaterial.echoa(
+            UIColor(red: 0.82, green: 0.91, blue: 0.92, alpha: 1), roughness: 0.51
+        )
+        let coral = PhysicallyBasedMaterial.echoa(
+            UIColor(red: 0.95, green: 0.36, blue: 0.28, alpha: 1), roughness: 0.51
+        )
         let base = ModelEntity(
             mesh: .generateBox(size: [0.23, 0.026, 0.14], cornerRadius: 0.012),
             materials: [porcelain]
@@ -57,13 +61,6 @@ final class PadBalance {
         let targetTilt = reduceMotion ? 0 : -0.12 * ball.position.x / travelLimit
         tilt += (targetTilt - tilt) * min(1, deltaTime * 8)
         pivot.orientation = simd_quatf(angle: tilt, axis: [0, 0, 1])
-    }
-
-    private static func material(_ color: UIColor) -> PhysicallyBasedMaterial {
-        var material = PhysicallyBasedMaterial()
-        material.baseColor = .init(tint: color)
-        material.roughness = 0.51
-        return material
     }
 
     private static func makeCradle() -> MeshResource? {

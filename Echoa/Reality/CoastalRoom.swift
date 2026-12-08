@@ -28,8 +28,6 @@ enum CoastalRoom {
             room.position = [-0.02, 0, -3.2]
             applyBakedLight(to: room)
             environment.addChild(room)
-            let count = curtains(in: room).count
-            logger.info("Sala Cromática carregada com \(count) cortinas animadas")
         } catch {
             logger.error("Falha ao preparar a Sala Cromática: \(error.localizedDescription)")
             environment.addChild(makeFallbackRoom())
@@ -49,11 +47,21 @@ enum CoastalRoom {
 
     private static func makeFallbackRoom() -> Entity {
         let room = Entity()
-        let plaster = material(UIColor(red: 0.68, green: 0.48, blue: 0.34, alpha: 1), roughness: 0.86)
-        let floorMaterial = material(UIColor(red: 0.54, green: 0.35, blue: 0.23, alpha: 1), roughness: 0.72)
-        let navy = material(UIColor(red: 0.015, green: 0.06, blue: 0.16, alpha: 1), roughness: 0.68)
-        let ochre = material(UIColor(red: 0.92, green: 0.54, blue: 0.07, alpha: 1), roughness: 0.62)
-        let green = material(UIColor(red: 0.08, green: 0.24, blue: 0.13, alpha: 1), roughness: 0.66)
+        let plaster = PhysicallyBasedMaterial.echoa(
+            UIColor(red: 0.68, green: 0.48, blue: 0.34, alpha: 1), roughness: 0.86
+        )
+        let floorMaterial = PhysicallyBasedMaterial.echoa(
+            UIColor(red: 0.54, green: 0.35, blue: 0.23, alpha: 1), roughness: 0.72
+        )
+        let navy = PhysicallyBasedMaterial.echoa(
+            UIColor(red: 0.015, green: 0.06, blue: 0.16, alpha: 1), roughness: 0.68
+        )
+        let ochre = PhysicallyBasedMaterial.echoa(
+            UIColor(red: 0.92, green: 0.54, blue: 0.07, alpha: 1), roughness: 0.62
+        )
+        let green = PhysicallyBasedMaterial.echoa(
+            UIColor(red: 0.08, green: 0.24, blue: 0.13, alpha: 1), roughness: 0.66
+        )
 
         room.addChild(box(size: [5.8, 0.08, 4.8], position: [0, -0.04, -2.2], material: floorMaterial))
         room.addChild(box(size: [5.8, 3.2, 0.08], position: [0, 1.55, -4.6], material: plaster))
@@ -90,13 +98,6 @@ enum CoastalRoom {
         let entity = ModelEntity(mesh: mesh, materials: [material])
         entity.position = position
         return entity
-    }
-
-    private static func material(_ color: UIColor, roughness: Float) -> PhysicallyBasedMaterial {
-        var material = PhysicallyBasedMaterial()
-        material.baseColor = .init(tint: color)
-        material.roughness = .init(floatLiteral: roughness)
-        return material
     }
 
     // The room export marks surfaces whose color textures already contain Cycles lighting.

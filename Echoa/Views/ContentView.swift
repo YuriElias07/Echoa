@@ -19,7 +19,10 @@ struct ContentView: View {
 
                     gestureCard(
                         "Controlar o pad",
-                        instruction: "Pinça rápida liga ou desliga. Deslize a bola na barra horizontal para controlar o arpejo.Na onda, subir abre o cutoff e descer fecha.",
+                        instruction: """
+                        Pinça rápida liga ou desliga. Deslize a bola na barra horizontal para controlar o arpejo.\
+                        Na onda, subir abre o cutoff e descer fecha.
+                        """,
                         symbol: "hand.pinch",
                         color: lavender
                     )

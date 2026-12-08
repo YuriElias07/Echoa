@@ -21,6 +21,7 @@ final class WaveTrack {
     private let steps = 240
     private let sides = 16
     private let vibrationAmplitude: Float = 0.075
+    private let ringDirections: [SIMD2<Float>]
 
     private var railMesh: LowLevelMesh?
     private var progress: Float = 0.5
@@ -29,8 +30,17 @@ final class WaveTrack {
     private var isSettled = false
 
     init() {
-        let trackMaterial = Self.material(UIColor(red: 0.93, green: 0.72, blue: 0.52, alpha: 1))
-        let ballMaterial = Self.material(UIColor(red: 0.96, green: 0.42, blue: 0.30, alpha: 1))
+        let sideCount = sides
+        ringDirections = (0..<sideCount).map { side in
+            let angle = Float(side) / Float(sideCount) * 2 * .pi
+            return SIMD2(cos(angle), sin(angle))
+        }
+        let trackMaterial = PhysicallyBasedMaterial.echoa(
+            UIColor(red: 0.93, green: 0.72, blue: 0.52, alpha: 1), roughness: 0.34
+        )
+        let ballMaterial = PhysicallyBasedMaterial.echoa(
+            UIColor(red: 0.96, green: 0.42, blue: 0.30, alpha: 1), roughness: 0.34
+        )
         ball = ModelEntity(mesh: .generateSphere(radius: 0.047), materials: [ballMaterial])
         if let mesh = makeRail(), let resource = try? MeshResource(from: mesh) {
             railMesh = mesh
@@ -124,13 +134,16 @@ final class WaveTrack {
         mesh.parts.replaceAll([
             LowLevelMesh.Part(indexCount: steps * sides * 6, topology: .triangle, bounds: bounds)
         ])
-        railMesh = mesh
-        updateRail()
+        updateRail(mesh)
         return mesh
     }
 
     private func updateRail() {
         guard let railMesh else { return }
+        updateRail(railMesh)
+    }
+
+    private func updateRail(_ railMesh: LowLevelMesh) {
         let depth = SIMD3<Float>(0, 0, 1)
         let epsilon: Float = 0.5 / Float(steps)
         railMesh.withUnsafeMutableBytes(bufferIndex: 0) { raw in
@@ -142,19 +155,12 @@ final class WaveTrack {
                 let behind = point(at: max(0, progress - epsilon))
                 let tangent = ahead - behind
                 let across = simd_normalize(SIMD3<Float>(-tangent.y, tangent.x, 0))
-                for side in 0..<sides {
-                    let angle = Float(side) / Float(sides) * 2 * .pi
-                    let normal = cos(angle) * across + sin(angle) * depth
+                for (side, direction) in ringDirections.enumerated() {
+                    let normal = direction.x * across + direction.y * depth
                     vertices[step * sides + side] = Vertex(position: center + railRadius * normal, normal: normal)
                 }
             }
         }
     }
 
-    private static func material(_ color: UIColor) -> PhysicallyBasedMaterial {
-        var material = PhysicallyBasedMaterial()
-        material.baseColor = .init(tint: color)
-        material.roughness = 0.34
-        return material
-    }
 }

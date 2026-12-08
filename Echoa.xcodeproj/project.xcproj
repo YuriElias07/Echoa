@@ -22,6 +22,7 @@
           "target": "Echoa",
           "exclusions": [
             "Info.plist",
+            "Resources/Audio/README.md",
           ],
         },
       ],

@@ -43,11 +43,11 @@ struct ImmersiveView: View {
                 }
                 content.add(entity)
                 if layer.id == 1, let track = scene.waveTrack,
-                   let index = model.layers.firstIndex(where: { $0.id == layer.id }) {
+                   let index = model.indexOfLayer(id: layer.id) {
                     model.layers[index].cutoff = track.cutoff
                 }
                 let available = await scene.audio.prepare(layer: layer, on: entity)
-                if let index = model.layers.firstIndex(where: { $0.id == layer.id }) {
+                if let index = model.indexOfLayer(id: layer.id) {
                     model.layers[index].isAvailable = available
                 }
             }
@@ -127,12 +127,13 @@ struct ImmersiveView: View {
             return
         }
 
+        guard let index = model.indexOfLayer(id: id) else { return }
         // Joining the second hand turns this pinch into a move.
         switch interaction {
         case .volume(let initial, _, _):
-            model.layers[id].volume = initial
+            model.layers[index].volume = initial
         case .cutoff(let initial):
-            model.layers[id].cutoff = initial
+            model.layers[index].cutoff = initial
         default:
             break
         }
@@ -141,22 +142,23 @@ struct ImmersiveView: View {
     }
 
     private func adjustLayer(_ id: Int, pinch: Pinch) {
+        guard let index = model.indexOfLayer(id: id) else { return }
         let displacement = pinch.position - pinch.start
         if case .pending = interaction {
-            interaction = adjustment(for: model.layers[id], displacement: displacement)
+            interaction = adjustment(for: model.layers[index], displacement: displacement)
         }
 
         switch interaction {
         case .volume(let initial, let axis, let travel):
-            model.layers[id].volume = initial + Double(simd_dot(displacement, axis) / travel)
+            model.layers[index].volume = initial + Double(simd_dot(displacement, axis) / travel)
         case .cutoff(let initial):
-            model.layers[id].cutoff = initial + displacement.y / 0.16
+            model.layers[index].cutoff = initial + displacement.y / 0.16
         case .wave:
             guard let track = scene.waveTrack else { return }
             let localPoint = track.root.convert(position: pinch.position, from: nil)
             let progress = track.progress(at: localPoint)
             track.setProgress(progress)
-            model.layers[id].cutoff = track.cutoff
+            model.layers[index].cutoff = track.cutoff
         case .arc(let initial):
             guard let arc = scene.haunting else { return }
             let start = arc.root.convert(position: pinch.start, from: nil)
