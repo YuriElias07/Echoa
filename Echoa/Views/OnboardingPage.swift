@@ -46,7 +46,7 @@ enum OnboardingPage {
     var instructions: LocalizedStringKey {
         switch self {
         case .pinch: "Olhe para um objeto flutuante. Junte o polegar e o indicador e solte logo em seguida."
-        case .volume: "Olhe para a bola do pad contínuo, faça uma pinça e deslize a bola pela barra."
+        case .volume: "Olhe para a bola da Gangorra, faça uma pinça e deslize a bola pela barra."
         case .move: "Faça uma pinça com uma mão e empurre ou puxe para mudar a distância do objeto."
         case .ready: "Combine os sons e encontre um lugar para cada um na sala."
         case .about:
@@ -63,7 +63,7 @@ enum OnboardingPage {
         case .volume: "A posição da bola na barra define o volume."
         case .move: "Com duas mãos, você também pode mover o objeto para os lados."
         case .ready:
-            "No arpejador, a bola no topo da onda deixa o som mais aberto. No vale, ele fica mais suave."
+            "Na Onda, a bola no topo deixa o som mais aberto. No vale, ele fica mais suave."
         case .about: "No Echoa, cada objeto é uma maneira de mudar o que você ouve ou de onde o som vem."
         }
     }

@@ -26,7 +26,13 @@ struct ContentView: View {
             .frame(maxWidth: .infinity, alignment: .top)
         }
         .background(Palette.paper.ignoresSafeArea())
-        .ornament(visibility: showsExperienceControls ? .visible : .hidden, attachmentAnchor: .scene(.bottom)) {
+        .clipShape(.rect(cornerRadius: 42))
+        .opacity(model.immersiveSpaceState == .open ? 0 : 1)
+        .allowsHitTesting(model.immersiveSpaceState != .open)
+        .ornament(
+            visibility: showsExperienceControls ? .visible : .hidden,
+            attachmentAnchor: .scene(model.immersiveSpaceState == .open ? UnitPoint(x: 0.5, y: 1.14) : .bottom)
+        ) {
             HStack(spacing: 12) {
                 if model.immersiveSpaceState == .open {
                     Button("Restaurar posições") { model.restorePositions() }

@@ -31,11 +31,17 @@ struct ImmersiveView: View {
     @State private var pinches: [SpatialEventCollection.Event.ID: Pinch] = [:]
     @State private var targetID: Int?
     @State private var interaction = Interaction.pending
+    @State private var guide: GuidePresentation?
     private let movementThreshold: Float = 0.008
     private let minimumDepth: Float = 0.65
 
+    private struct GuidePresentation: Equatable {
+        let layerID: Int
+        let token = UUID()
+    }
+
     var body: some View {
-        RealityView { content in
+        RealityView { content, attachments in
             let room = await CoastalRoom.make()
             content.add(room)
             scene.curtains = CoastalRoom.curtains(in: room)
@@ -45,6 +51,9 @@ struct ImmersiveView: View {
                     entity.components.set(ImageBasedLightReceiverComponent(imageBasedLight: room))
                 }
                 content.add(entity)
+                if let label = attachments.entity(for: layer.id) {
+                    scene.placeGuide(label, for: layer.id, expanded: guide?.layerID == layer.id)
+                }
                 if layer.id == 1, let track = scene.waveTrack,
                    let index = model.indexOfLayer(id: layer.id) {
                     model.layers[index].cutoff = track.cutoff
@@ -54,8 +63,19 @@ struct ImmersiveView: View {
                     model.layers[index].isAvailable = available
                 }
             }
-        } update: { _ in
+        } update: { _, attachments in
             scene.update(layers: model.layers, resetCount: model.resetCount)
+            for layer in model.layers {
+                if let label = attachments.entity(for: layer.id) {
+                    scene.placeGuide(label, for: layer.id, expanded: guide?.layerID == layer.id)
+                }
+            }
+        } attachments: {
+            ForEach(model.layers) { layer in
+                Attachment(id: layer.id) {
+                    SoundObjectGuide(layer: layer, expanded: guide?.layerID == layer.id)
+                }
+            }
         }
         .gesture(SpatialEventGesture().targetedToAnyEntity()
             .onChanged { updatePinches($0) }
@@ -63,6 +83,15 @@ struct ImmersiveView: View {
                 updatePinches(value)
                 resetInteraction()
             })
+        .task(id: guide) {
+            guard let shown = guide else { return }
+            do {
+                try await Task.sleep(for: .seconds(5))
+                if guide == shown { guide = nil }
+            } catch {
+                // A new gesture replaced this hint.
+            }
+        }
         .task(id: reduceMotion) {
             let start = CACurrentMediaTime()
             var previous = start
@@ -110,6 +139,7 @@ struct ImmersiveView: View {
         guard let id = layerID(hit), targetID == nil || targetID == id else { return }
         targetID = id
         if pinches[event.id] == nil {
+            if pinches.isEmpty { guide = GuidePresentation(layerID: id) }
             let depthOrigin = event.selectionRay.map { ray in
                 let origin = value.convert(ray.origin, from: .local, to: .scene)
                 return SIMD3(Float(origin.x), Float(origin.y), Float(origin.z))
@@ -123,6 +153,7 @@ struct ImmersiveView: View {
 
     private func endPinch(_ event: SpatialEventCollection.Event, point: SIMD3<Float>) {
         guard let pinch = pinches.removeValue(forKey: event.id), let targetID else { return }
+        if event.phase == .cancelled, pinches.isEmpty { guide = nil }
         if case .pending = interaction, pinches.isEmpty, event.phase == .ended,
            event.timestamp - pinch.timestamp < 0.4,
            simd_distance(point, pinch.start) < movementThreshold {
@@ -134,6 +165,7 @@ struct ImmersiveView: View {
     }
 
     private func moveLayer(_ id: Int, entity: Entity, midpoint: SIMD3<Float>) {
+        guide = nil
         if case .move(let origin, let startMidpoint) = interaction {
             entity.setPosition(origin + midpoint - startMidpoint, relativeTo: nil)
             return
@@ -182,8 +214,9 @@ struct ImmersiveView: View {
             let offset = max(minimumOffset, simd_dot(displacement, axis))
             entity.setPosition(origin + axis * offset, relativeTo: nil)
         default:
-            break
+            return
         }
+        guide = nil
     }
 
     private func depthAdjustment(

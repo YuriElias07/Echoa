@@ -8,21 +8,22 @@ final class AppViewModel {
     var immersiveSpaceState = ImmersiveSpaceState.closed
     private let ambient = AmbientRoomPlayer()
 
+    // Scene coordinates over the Sala Cromática furniture, including the room's placement offset.
     var layers: [SoundLayer] = [
         SoundLayer(
             id: 0,
-            name: "Pad contínuo",
+            name: "Gangorra",
             filename: "pad-continuo",
-            initialPosition: [-1.20, 1.45, -1.35],
+            initialPosition: [-2.185, 1.47, -5.22], // Mesa lateral, above the lamp.
             reverbLevel: -12,
             echoFeedback: 0.5,
             gainBoost: 6.02
         ),
         SoundLayer(
             id: 1,
-            name: "Arpejador",
+            name: "Onda",
             filename: "arpejador",
-            initialPosition: [0.00, 1.80, -1.90],
+            initialPosition: [-0.12, 0.84, -3.13], // Mesa central.
             playback: .filtered(minimumCutoffHz: 2_200),
             reverbLevel: -12,
             echoFeedback: 0.6,
@@ -31,18 +32,18 @@ final class AppViewModel {
         ),
         SoundLayer(
             id: 2,
-            name: "Pad reverse",
+            name: "Disco",
             filename: "pad-reverse",
-            initialPosition: [1.15, 1.40, -1.35],
+            initialPosition: [0.72, 0.65, -2.11], // Mesa baixa verde.
             reverbLevel: -12,
             echoFeedback: 0.5,
             volume: 0.5
         ),
         SoundLayer(
             id: 3,
-            name: "Haunting",
+            name: "Arco",
             filename: "haunting-sounds",
-            initialPosition: [0.00, 1.00, -1.25],
+            initialPosition: [-1.24, 1.02, -2.08], // Pufe azul.
             playback: .followsMovement,
             reverbLevel: -6,
             echoFeedback: 0.75,
