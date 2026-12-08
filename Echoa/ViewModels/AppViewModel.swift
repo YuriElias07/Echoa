@@ -7,20 +7,25 @@ final class AppViewModel {
     let immersiveSpaceID = "ImmersiveSpace"
     enum ImmersiveSpaceState { case closed, inTransition, open }
     var immersiveSpaceState = ImmersiveSpaceState.closed
-    let ambient = AmbientRoomPlayer()
+    private let ambient = AmbientRoomPlayer()
 
     var layers: [SoundLayer] = [
         SoundLayer(
             id: 0,
             name: "Pad contínuo",
             filename: "pad-continuo",
-            initialPosition: [-1.20, 1.45, -1.35]
+            initialPosition: [-1.20, 1.45, -1.35],
+            reverbLevel: -12,
+            echoFeedback: 0.5
         ),
         SoundLayer(
             id: 1,
             name: "Arpejador",
             filename: "arpejador",
-            initialPosition: [0.00, 1.55, -1.80],
+            initialPosition: [0.00, 1.80, -1.90],
+            playback: .filtered(minimumCutoffHz: 2_200),
+            reverbLevel: -12,
+            echoFeedback: 0.6,
             volume: 0.35
         ),
         SoundLayer(
@@ -28,9 +33,25 @@ final class AppViewModel {
             name: "Pad reverse",
             filename: "pad-reverse",
             initialPosition: [1.15, 1.40, -1.35],
+            reverbLevel: -12,
+            echoFeedback: 0.5,
             volume: 0.5
+        ),
+        SoundLayer(
+            id: 3,
+            name: "Haunting",
+            filename: "haunting-sounds",
+            initialPosition: [0.00, 1.00, -1.25],
+            fileExtension: "wav",
+            playback: .scrubbed,
+            reverbLevel: -6,
+            echoFeedback: 0.75,
+            echoLevel: 1.0,
+            gainBoost: 12.04
         )
     ]
+    func startAmbientSound() { ambient.start() }
+    var isAmbientPlaying: Bool { ambient.isPlaying }
     func restorePositions() { resetCount += 1 }
     func toggleLayer(id: Int) {
         guard let index = layers.firstIndex(where: { $0.id == id }),

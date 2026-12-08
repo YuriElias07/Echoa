@@ -10,6 +10,8 @@ enum CoastalRoom {
 
     static func make() async -> Entity {
         let environment = Entity()
+        // Without a reverb in the scene, every source's reverb send would go nowhere.
+        environment.components.set(ReverbComponent(reverb: .preset(.largeRoom)))
         let logger = Logger(subsystem: "Echoa", category: "SalaCromatica")
         var skyMaterial = UnlitMaterial(applyPostProcessToneMap: false)
         skyMaterial.color = .init(tint: UIColor(

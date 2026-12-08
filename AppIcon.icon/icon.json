@@ -9,10 +9,10 @@
           "image-name" : "EchoIcon.png",
           "name" : "EchoIcon",
           "position" : {
-            "scale" : 1.26,
+            "scale" : 1.42,
             "translation-in-points" : [
-              -60,
-              43
+              -95,
+              54
             ]
           }
         }

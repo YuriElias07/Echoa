@@ -12,6 +12,8 @@ final class SpatialScene {
     private(set) var balance: PadBalance?
     private(set) var reverse: PadReverse?
     private(set) var waveTrack: WaveTrack?
+    private(set) var haunting: HauntingArc?
+    private var hauntingLayerID: Int?
 
     func makeLayer(_ layer: SoundLayer) -> ModelEntity {
         let entity = ModelEntity()
@@ -27,6 +29,12 @@ final class SpatialScene {
             waveTrack = track
             visual = track.root
             hitShape = .generateBox(size: [0.98, 0.42, 0.12])
+        } else if layer.id == 3 {
+            let arc = HauntingArc()
+            haunting = arc
+            hauntingLayerID = layer.id
+            visual = arc.root
+            hitShape = .generateBox(size: [0.34, 0.80, 0.20])
         } else {
             let reverse = PadReverse(volume: layer.volume)
             self.reverse = reverse
@@ -40,7 +48,7 @@ final class SpatialScene {
         entity.position = layer.initialPosition
         entity.components.set(InputTargetComponent())
         entity.components.set(CollisionComponent(shapes: [hitShape]))
-        entity.components.set(SpatialAudioComponent(directLevel: 0, reverbLevel: -12))
+        entity.components.set(SpatialAudioComponent(directLevel: 0, reverbLevel: layer.reverbLevel))
         entities[layer.id] = entity
         return entity
     }
@@ -61,6 +69,10 @@ final class SpatialScene {
     func animate(phase: Double, deltaTime: Float, reduceMotion: Bool) {
         balance?.animate(deltaTime: deltaTime, reduceMotion: reduceMotion)
         waveTrack?.animate(deltaTime: deltaTime, reduceMotion: reduceMotion)
+        haunting?.animate(time: phase)
+        if let hauntingLayerID {
+            audio.setScrubDirection(haunting?.direction ?? 0, layerID: hauntingLayerID)
+        }
         sway(phase: phase, reduceMotion: reduceMotion)
         for curtain in curtains {
             CoastalRoom.animateCurtain(curtain, phase: reduceMotion ? 0 : phase)

@@ -3,7 +3,7 @@ import RealityKit
 import Synchronization
 
 /// A mono loop rendered as a point source by RealityKit.
-nonisolated final class FilteredPadLoop: @unchecked Sendable {
+nonisolated final class FilteredPadLoop: AudibleLoop, @unchecked Sendable {
     static let fadeOutMilliseconds = 1_000
     private let samples: [Float]
     private let playbackStep: Double
@@ -16,25 +16,19 @@ nonisolated final class FilteredPadLoop: @unchecked Sendable {
     private var secondStage: Float = 0
     private var coefficient: Float = 1
     private var envelope: Float = 0
+    private var echo: EchoTail
 
-    init(url: URL, minimumCutoffHz: Float = 180) throws {
+    init(
+        url: URL,
+        minimumCutoffHz: Float = 180,
+        echoFeedback: Float = 0,
+        echoLevel: Float = EchoTail.defaultLevel
+    ) throws {
         self.minimumCutoffHz = minimumCutoffHz
-        let file = try AVAudioFile(forReading: url, commonFormat: .pcmFormatFloat32, interleaved: false)
-        guard let capacity = AVAudioFrameCount(exactly: file.length), capacity > 1,
-              let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: capacity) else {
-            throw CocoaError(.fileReadCorruptFile)
-        }
-        try file.read(into: buffer)
-        guard let channels = buffer.floatChannelData, buffer.frameLength > 1 else {
-            throw CocoaError(.fileReadCorruptFile)
-        }
-        let channelCount = Int(buffer.format.channelCount)
-        samples = (0..<Int(buffer.frameLength)).map { frame in
-            var sum: Float = 0
-            for channel in 0..<channelCount { sum += channels[channel][frame] }
-            return sum / Float(channelCount)
-        }
-        playbackStep = buffer.format.sampleRate / 48_000
+        echo = EchoTail(feedback: echoFeedback, level: echoLevel)
+        let mono = try MonoSamples(url: url)
+        samples = mono.samples
+        playbackStep = mono.playbackStep
     }
 
     func setCutoff(_ value: Float) {
@@ -62,7 +56,7 @@ nonisolated final class FilteredPadLoop: @unchecked Sendable {
             firstStage += coefficient * (input - firstStage)
             secondStage += coefficient * (firstStage - secondStage)
             envelope = min(1, max(0, envelope + gainStep))
-            destination[frame] = secondStage * envelope
+            destination[frame] = echo.process(secondStage * envelope)
             cursor += playbackStep
             if cursor >= Double(samples.count) { cursor -= Double(samples.count) }
         }

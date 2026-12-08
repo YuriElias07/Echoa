@@ -21,6 +21,7 @@ struct ImmersiveView: View {
         case volume(Double, axis: SIMD3<Float>, travel: Float)
         case cutoff(Float)
         case wave
+        case arc(from: Float)
         case move(origin: SIMD3<Float>, midpoint: SIMD3<Float>)
         case finished
     }
@@ -156,6 +157,11 @@ struct ImmersiveView: View {
             let progress = track.progress(at: localPoint)
             track.setProgress(progress)
             model.layers[id].cutoff = track.cutoff
+        case .arc(let initial):
+            guard let arc = scene.haunting else { return }
+            let start = arc.root.convert(position: pinch.start, from: nil)
+            let current = arc.root.convert(position: pinch.position, from: nil)
+            arc.setProgress(arc.progress(dragging: start, to: current, from: initial))
         default:
             break
         }
@@ -175,6 +181,9 @@ struct ImmersiveView: View {
         }
         if layer.id == 2, let reverse = scene.reverse {
             return .volume(layer.volume, axis: reverse.barDirection, travel: reverse.volumeTravel)
+        }
+        if layer.id == 3, let arc = scene.haunting {
+            return .arc(from: arc.progress)
         }
         guard abs(displacement.y) >= movementThreshold else { return .pending }
         return .volume(layer.volume, axis: [0, 1, 0], travel: 0.16)

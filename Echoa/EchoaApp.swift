@@ -7,7 +7,7 @@ struct EchoaApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView().environment(appModel)
-                .task { appModel.ambient.start() }
+                .task { appModel.startAmbientSound() }
         }
         .defaultSize(width: 770, height: 570)
         ImmersiveSpace(id: appModel.immersiveSpaceID) {
