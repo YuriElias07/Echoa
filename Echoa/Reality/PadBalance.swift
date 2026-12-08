@@ -3,7 +3,7 @@ import UIKit
 import simd
 
 @MainActor
-final class ArpeggiatorBalance {
+final class PadBalance {
     let root = Entity()
     private let pivot = Entity()
     let ball: ModelEntity
@@ -15,13 +15,11 @@ final class ArpeggiatorBalance {
     var barDirection: SIMD3<Float> { pivot.orientation(relativeTo: nil).act([1, 0, 0]) }
 
     init(volume: Double) {
-        let porcelain = SimpleMaterial(
-            color: UIColor(red: 0.82, green: 0.91, blue: 0.92, alpha: 1),
-            roughness: 0.55, isMetallic: false
+        let porcelain = PhysicallyBasedMaterial.echoa(
+            UIColor(red: 0.82, green: 0.91, blue: 0.92, alpha: 1), roughness: 0.51
         )
-        let coral = SimpleMaterial(
-            color: UIColor(red: 0.95, green: 0.36, blue: 0.28, alpha: 1),
-            roughness: 0.37, isMetallic: false
+        let coral = PhysicallyBasedMaterial.echoa(
+            UIColor(red: 0.95, green: 0.36, blue: 0.28, alpha: 1), roughness: 0.51
         )
         let base = ModelEntity(
             mesh: .generateBox(size: [0.23, 0.026, 0.14], cornerRadius: 0.012),
@@ -82,10 +80,10 @@ final class ArpeggiatorBalance {
                 positions.append(0.094 * radial + 0.021 * normal)
                 normals.append(normal)
                 if step < arcSteps {
-                    let a = UInt32(step * tubeSteps + side)
-                    let b = UInt32(step * tubeSteps + (side + 1) % tubeSteps)
+                    let current = UInt32(step * tubeSteps + side)
+                    let adjacent = UInt32(step * tubeSteps + (side + 1) % tubeSteps)
                     let stride = UInt32(tubeSteps)
-                    indices += [a, a + stride, b, b, a + stride, b + stride]
+                    indices += [current, current + stride, adjacent, adjacent, current + stride, adjacent + stride]
                 }
             }
         }

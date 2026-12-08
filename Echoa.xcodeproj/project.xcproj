@@ -14,9 +14,6 @@
     {
       "kind": "folder",
       "path": "Echoa",
-      "opaque-folders": [
-        "Resources/Ground",
-      ],
       "target-membership": [
         "Echoa",
       ],
@@ -25,6 +22,7 @@
           "target": "Echoa",
           "exclusions": [
             "Info.plist",
+            "Resources/Audio/README.md",
           ],
         },
       ],

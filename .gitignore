@@ -5,6 +5,9 @@
 ## User settings
 xcuserdata/
 
+# Blender save backups
+*.blend1
+
 ## Obj-C/Swift specific
 *.hmap
 
