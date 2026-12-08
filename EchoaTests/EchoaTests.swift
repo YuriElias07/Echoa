@@ -43,12 +43,12 @@ struct EchoaTests {
         #expect(simd_distance(track.ball.position, rest) < 0.0001)
     }
 
-    @Test func hauntingLayerIsScrubbedWithMoreReverbThanThePads() throws {
+    @Test func hauntingLayerFollowsMovementWithMoreReverbThanThePads() throws {
         let layers = AppViewModel().layers
         let haunting = try #require(layers.first { $0.id == 3 })
         let pad = try #require(layers.first { $0.id == 0 })
 
-        #expect(haunting.playback == .scrubbed)
+        #expect(haunting.playback == .followsMovement)
         #expect(pad.playback == .filtered(minimumCutoffHz: 180))
         #expect(haunting.reverbLevel > pad.reverbLevel)
     }
@@ -63,23 +63,19 @@ struct EchoaTests {
         #expect(layers.allSatisfy { haunting.reverbLevel >= $0.reverbLevel })
     }
 
-    @Test func hauntingPlaysAtFourTimesTheAmplitudeOfItsPlainVolume() throws {
+    @Test func hauntingIsBoostedFourTimesInsideItsLoop() throws {
         let haunting = try #require(AppViewModel().layers.first { $0.id == 3 })
-        var unboosted = haunting
-        unboosted.gainBoost = 0
 
-        let ratio = pow(10, (haunting.gainDecibels - unboosted.gainDecibels) / 20)
-
-        #expect(abs(ratio - 4) < 0.01)
+        #expect(abs(haunting.boostFactor - 4) < 0.01)
     }
 
-    @Test func gainStillFollowsTheVolumeAndMutesAtZero() {
+    @Test func volumeDecibelsFollowTheVolumeAndMuteAtZero() {
         var layer = SoundLayer(id: 9, name: "Teste", filename: "teste", initialPosition: [0, 0, 0])
         layer.volume = 0.5
-        #expect(abs(layer.gainDecibels - 20 * log10(0.5)) < 0.0001)
+        #expect(abs(layer.volumeDecibels - 20 * log10(0.5)) < 0.0001)
 
         layer.volume = 0
-        #expect(layer.gainDecibels == -.infinity)
+        #expect(layer.volumeDecibels == -.infinity)
     }
 
     @Test func reverbNeverOvertakesTheDirectSoundSoSourcesStayLocalizable() {

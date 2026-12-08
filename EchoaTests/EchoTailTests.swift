@@ -55,4 +55,15 @@ struct EchoTailTests {
 
         #expect(firstRepeatPeak(level: 1.4) > firstRepeatPeak(level: 0.7) * 1.9)
     }
+
+    @Test func aBadNumberNeverGetsStuckInTheFeedbackLoop() {
+        var tail = EchoTail(feedback: 0.9)
+        _ = tail.process(.nan)
+        _ = tail.process(.infinity)
+
+        var allFinite = true
+        for _ in 0..<delayFrames * 3 { allFinite = allFinite && tail.process(0).isFinite }
+
+        #expect(allFinite)
+    }
 }

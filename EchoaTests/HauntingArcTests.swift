@@ -5,36 +5,44 @@ import simd
 
 @MainActor
 struct HauntingArcTests {
-    @Test func goingUpAndDownSetsTheDirection() {
-        let arc = HauntingArc()
+    @Test func slidingTheBallEitherWayAddsToTheTravel() {
+        let rising = HauntingArc()
+        rising.setProgress(0.6)
+        #expect(rising.travelled > 0)
 
-        arc.setProgress(0.6)
-        #expect(arc.direction == 1)
-
-        arc.setProgress(0.4)
-        #expect(arc.direction == -1)
+        let falling = HauntingArc()
+        falling.setProgress(0.4)
+        #expect(falling.travelled > 0)
     }
 
-    @Test func handJitterDoesNotChangeTheDirection() {
+    @Test func goingAcrossTheWholeArcIsOnePass() {
+        let arc = HauntingArc()
+        arc.setProgress(0.08)
+        let start = arc.travelled
+
+        arc.setProgress(0.88)
+
+        #expect(abs((arc.travelled - start) - 1) < 0.001)
+    }
+
+    @Test func goingThereAndBackCountsBothWays() {
+        let arc = HauntingArc()
+        arc.setProgress(0.08)
+        let start = arc.travelled
+
+        arc.setProgress(0.88)
+        arc.setProgress(0.08)
+
+        #expect(abs((arc.travelled - start) - 2) < 0.001)
+    }
+
+    @Test func handJitterDoesNotAddTravel() {
         let arc = HauntingArc()
 
         arc.setProgress(0.5005)
         arc.setProgress(0.4995)
 
-        #expect(arc.direction == 0)
-    }
-
-    @Test func fallsStillOnceTheBallStopsMoving() {
-        let arc = HauntingArc()
-        arc.animate(time: 1)
-        arc.setProgress(0.7)
-        #expect(arc.direction == 1)
-
-        arc.animate(time: 1.05)
-        #expect(arc.direction == 1)
-
-        arc.animate(time: 1.3)
-        #expect(arc.direction == 0)
+        #expect(arc.travelled == 0)
     }
 
     @Test func ballStaysWithinTheArcAndFollowsThePinch() {

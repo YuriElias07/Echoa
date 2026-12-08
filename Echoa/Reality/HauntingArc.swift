@@ -2,8 +2,8 @@ import RealityKit
 import UIKit
 import simd
 
-/// An orange arc with a ball that slides along it. Moving the ball up plays the sound,
-/// moving it down plays the sound backwards, and holding it still keeps it quiet.
+/// An orange arc with a ball that slides along it. The sound plays as far as the ball has travelled,
+/// in either direction: all the way along the arc plays it once, and stopping stops it.
 @MainActor
 final class HauntingArc {
     let root = Entity()
@@ -14,17 +14,15 @@ final class HauntingArc {
     private let range: ClosedRange<Float> = 0.08...0.88
     /// How far the ball travels for each bit of hand travel along the arc.
     static let dragGain: Float = 3
-    /// Smaller moves than this are treated as hand tracking jitter, not as a direction.
+    /// Smaller moves than this are treated as hand tracking jitter, not as travel.
     /// It scales with `dragGain`, so the hand still has to move about 3 mm before the sound starts.
     private let deadband: Float = 0.004 * HauntingArc.dragGain
-    private let idleSeconds = 0.12
 
     private(set) var progress: Float = 0.5
-    /// 1 while the ball goes up, -1 while it goes down, 0 once it stops.
-    private(set) var direction = 0
+    /// How far the ball has gone in total, up or down, as a fraction of the whole arc it can cover.
+    /// It never goes back: sliding there and back again counts twice.
+    private(set) var travelled = 0.0
     private var anchor: Float = 0.5
-    private var now = 0.0
-    private var lastMove = 0.0
 
     init() {
         func paint(_ red: CGFloat, _ green: CGFloat, _ blue: CGFloat, roughness: Float) -> PhysicallyBasedMaterial {
@@ -98,18 +96,11 @@ final class HauntingArc {
     func setProgress(_ value: Float) {
         progress = min(range.upperBound, max(range.lowerBound, value))
         ball.position = point(at: progress)
-        let travelled = progress - anchor
-        if abs(travelled) >= deadband {
-            direction = travelled > 0 ? 1 : -1
+        let moved = progress - anchor
+        if abs(moved) >= deadband {
+            travelled += Double(abs(moved) / (range.upperBound - range.lowerBound))
             anchor = progress
-            lastMove = now
         }
-    }
-
-    /// Call every frame with a steadily increasing time so the ball falls quiet when it stops.
-    func animate(time: Double) {
-        now = time
-        if direction != 0, now - lastMove > idleSeconds { direction = 0 }
     }
 
     private func point(at progress: Float) -> SIMD3<Float> {

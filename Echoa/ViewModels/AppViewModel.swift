@@ -43,7 +43,7 @@ final class AppViewModel {
             filename: "haunting-sounds",
             initialPosition: [0.00, 1.00, -1.25],
             fileExtension: "wav",
-            playback: .scrubbed,
+            playback: .followsMovement,
             reverbLevel: -6,
             echoFeedback: 0.75,
             echoLevel: 1.0,

@@ -5,8 +5,8 @@ struct SoundLayer: Identifiable {
     enum Playback: Equatable {
         /// A looping sound shaped by a low-pass filter whose cutoff never drops below `minimumCutoffHz`.
         case filtered(minimumCutoffHz: Float)
-        /// A sound that plays only while something moves, backwards when it moves the other way.
-        case scrubbed
+        /// A sound that plays only as far as something has moved, always forward, whichever way it goes.
+        case followsMovement
     }
 
     let id: Int
@@ -29,11 +29,17 @@ struct SoundLayer: Identifiable {
     }
     var isOn = false
     var isAvailable = false
-    /// Extra gain in decibels on top of `volume`, for sounds that need more than full volume gives.
+    /// Make-up gain in decibels for sounds recorded too quietly. It is applied inside the loop, before the
+    /// limiter, so it makes the sound louder without letting its peaks clip.
     var gainBoost = 0.0
 
-    /// The gain the player should use: the volume as decibels, plus the boost.
-    var gainDecibels: Double {
-        volume > 0 ? 20 * log10(volume) + gainBoost : -.infinity
+    /// The volume as the decibels the player should use.
+    var volumeDecibels: Double {
+        volume > 0 ? 20 * log10(volume) : -.infinity
+    }
+
+    /// The make-up gain as a plain multiplier.
+    var boostFactor: Float {
+        Float(pow(10, gainBoost / 20))
     }
 }

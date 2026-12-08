@@ -69,9 +69,8 @@ final class SpatialScene {
     func animate(phase: Double, deltaTime: Float, reduceMotion: Bool) {
         balance?.animate(deltaTime: deltaTime, reduceMotion: reduceMotion)
         waveTrack?.animate(deltaTime: deltaTime, reduceMotion: reduceMotion)
-        haunting?.animate(time: phase)
         if let hauntingLayerID {
-            audio.setScrubDirection(haunting?.direction ?? 0, layerID: hauntingLayerID)
+            audio.setTravelled(haunting?.travelled ?? 0, layerID: hauntingLayerID)
         }
         sway(phase: phase, reduceMotion: reduceMotion)
         for curtain in curtains {

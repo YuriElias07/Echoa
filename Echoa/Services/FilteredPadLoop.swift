@@ -8,6 +8,7 @@ nonisolated final class FilteredPadLoop: AudibleLoop, @unchecked Sendable {
     private let samples: [Float]
     private let playbackStep: Double
     private let minimumCutoffHz: Float
+    private let makeupGain: Float
     private let cutoff = Atomic<Float>(1)
     private let isAudible = Atomic<Bool>(false)
     // Only the generator's render thread accesses these values.
@@ -22,8 +23,10 @@ nonisolated final class FilteredPadLoop: AudibleLoop, @unchecked Sendable {
         url: URL,
         minimumCutoffHz: Float = 180,
         echoFeedback: Float = 0,
-        echoLevel: Float = EchoTail.defaultLevel
+        echoLevel: Float = EchoTail.defaultLevel,
+        makeupGain: Float = 1
     ) throws {
+        self.makeupGain = makeupGain
         self.minimumCutoffHz = minimumCutoffHz
         echo = EchoTail(feedback: echoFeedback, level: echoLevel)
         let mono = try MonoSamples(url: url)
@@ -56,7 +59,7 @@ nonisolated final class FilteredPadLoop: AudibleLoop, @unchecked Sendable {
             firstStage += coefficient * (input - firstStage)
             secondStage += coefficient * (firstStage - secondStage)
             envelope = min(1, max(0, envelope + gainStep))
-            destination[frame] = echo.process(secondStage * envelope)
+            destination[frame] = SoftLimiter.process(echo.process(secondStage * envelope) * makeupGain)
             cursor += playbackStep
             if cursor >= Double(samples.count) { cursor -= Double(samples.count) }
         }

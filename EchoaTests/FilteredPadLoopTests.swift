@@ -9,7 +9,8 @@ struct FilteredPadLoopTests {
     private let frameCount: AVAudioFrameCount = 16_384
 
     @Test func openCutoffPreservesInput() throws {
-        let source = try tone(frequency: 6_000)
+        // Quiet enough to stay below the limiter, so only the filter is under test.
+        let source = try tone(frequency: 6_000, amplitude: 0.5)
         let loop = try makeLoop(source, cutoff: 1)
         loop.setAudible(true)
         let output = try pull(loop, format: source.format, frames: Int(frameCount))
@@ -51,23 +52,35 @@ struct FilteredPadLoopTests {
         #expect(try rms(output, from: fadeFrames) == 0)
     }
 
-    private func tone(frequency: Double) throws -> AVAudioPCMBuffer {
+    @Test func neverClipsEvenWithALoudInputAndABigMakeupGain() throws {
+        let source = try tone(frequency: 200)
+        let loop = try makeLoop(source, cutoff: 1, makeupGain: 16)
+        loop.setAudible(true)
+        let output = try pull(loop, format: source.format, frames: Int(frameCount))
+        let samples = try #require(output.floatChannelData?[0])
+        let peak = (0..<Int(output.frameLength)).reduce(Float.zero) { max($0, abs(samples[$1])) }
+
+        #expect(peak > 0.9)
+        #expect(peak <= 1)
+    }
+
+    private func tone(frequency: Double, amplitude: Double = 1) throws -> AVAudioPCMBuffer {
         let format = try #require(AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1))
         let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frameCount))
         let samples = try #require(buffer.floatChannelData?[0])
         buffer.frameLength = frameCount
         for index in 0..<Int(frameCount) {
-            samples[index] = Float(sin(2 * .pi * Double(index) * frequency / sampleRate))
+            samples[index] = Float(amplitude * sin(2 * .pi * Double(index) * frequency / sampleRate))
         }
         return buffer
     }
 
-    private func makeLoop(_ source: AVAudioPCMBuffer, cutoff: Float) throws -> FilteredPadLoop {
+    private func makeLoop(_ source: AVAudioPCMBuffer, cutoff: Float, makeupGain: Float = 1) throws -> FilteredPadLoop {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).caf")
         defer { try? FileManager.default.removeItem(at: url) }
         try AVAudioFile(forWriting: url, settings: source.format.settings).write(from: source)
 
-        let loop = try FilteredPadLoop(url: url)
+        let loop = try FilteredPadLoop(url: url, makeupGain: makeupGain)
         loop.setCutoff(cutoff)
         return loop
     }

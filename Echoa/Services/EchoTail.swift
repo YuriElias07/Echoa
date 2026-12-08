@@ -28,7 +28,10 @@ nonisolated struct EchoTail: Sendable {
         guard feedback > 0 else { return input }
         let delayed = buffer[index]
         damped += Self.damping * (delayed - damped)
-        buffer[index] = input + damped * feedback
+        // A bad number in a feedback loop would repeat forever, so anything odd is dropped and tiny values flushed.
+        var stored = input + damped * feedback
+        if !stored.isFinite || abs(stored) < 1e-18 { stored = 0 }
+        buffer[index] = stored
         index = (index + 1) % buffer.count
         // Scaling the echo by (1 - feedback) keeps long tails from getting louder than the sound itself.
         return input + delayed * level * (1 - feedback)
