@@ -1,0 +1,19 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="484" height="384" viewBox="0 0 484 384" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Ilustra&#195;&#167;&#195;&#163;o &#194;&#183; Ligue um som" clip-path="url(#clip0_0_8)">
+<path id="Vector" d="M484 0H0V384H484V0Z" fill="#173A86"/>
+<path id="Vector_2" d="M70 310V190C70 144.383 88.1214 100.634 120.378 68.3776C152.634 36.1214 196.383 18 242 18C287.617 18 331.366 36.1214 363.622 68.3776C395.879 100.634 414 144.383 414 190V310" stroke-width="2" stroke="#7290C4"/>
+<path id="Vector_3" d="M125 309V204C125 172.97 137.327 143.21 159.269 121.269C181.21 99.3268 210.97 87 242 87C273.03 87 302.79 99.3268 324.732 121.269C346.673 143.21 359 172.97 359 204V309" stroke-width="2" stroke="#ADC0E2"/>
+<path id="Vector_4" d="M242 279C282.317 279 315 246.317 315 206C315 165.683 282.317 133 242 133C201.683 133 169 165.683 169 206C169 246.317 201.683 279 242 279Z" fill="#E5A11A"/>
+<path id="Vector_5" d="M218 200C228.493 200 237 191.493 237 181C237 170.507 228.493 162 218 162C207.507 162 199 170.507 199 181C199 191.493 207.507 200 218 200Z" fill="#F8CE69"/>
+<g id="Vector_6">
+<path d="M130 310H354Z" fill="black"/>
+<path d="M130 310H354" stroke-width="2" stroke="#ADC0E2"/>
+</g>
+<path id="Vector_7" d="M242 318C246.418 318 250 314.418 250 310C250 305.582 246.418 302 242 302C237.582 302 234 305.582 234 310C234 314.418 237.582 318 242 318Z" fill="#F4E4CD"/>
+</g>
+<defs>
+<clipPath id="clip0_0_8">
+<rect width="484" height="384" fill="white"/>
+</clipPath>
+</defs>
+</svg>
