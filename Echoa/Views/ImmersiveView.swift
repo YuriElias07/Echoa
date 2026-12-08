@@ -14,6 +14,7 @@ struct ImmersiveView: View {
         var position: SIMD3<Float>
         let timestamp: TimeInterval
         let hand: Chirality?
+        let depthOrigin: SIMD3<Float>
     }
 
     private enum Interaction {
@@ -22,6 +23,7 @@ struct ImmersiveView: View {
         case cutoff(Float)
         case wave
         case arc(from: Float)
+        case depth(origin: SIMD3<Float>, axis: SIMD3<Float>, minimumOffset: Float)
         case move(origin: SIMD3<Float>, midpoint: SIMD3<Float>)
         case finished
     }
@@ -30,6 +32,7 @@ struct ImmersiveView: View {
     @State private var targetID: Int?
     @State private var interaction = Interaction.pending
     private let movementThreshold: Float = 0.008
+    private let minimumDepth: Float = 0.65
 
     var body: some View {
         RealityView { content in
@@ -79,7 +82,7 @@ struct ImmersiveView: View {
             let position = value.convert(event.location3D, from: .local, to: .scene)
             let point = SIMD3(Float(position.x), Float(position.y), Float(position.z))
             if event.phase == .active {
-                recordPinch(event, hit: hit, point: point)
+                recordPinch(event, hit: hit, point: point, value: value)
             } else {
                 endPinch(event, point: point)
             }
@@ -94,16 +97,25 @@ struct ImmersiveView: View {
            let right = pinches.values.first(where: { $0.hand == .right }) {
             moveLayer(id, entity: entity, midpoint: (left.position + right.position) * 0.5)
         } else if pinches.count == 1, let pinch = pinches.values.first {
-            adjustLayer(id, pinch: pinch)
+            adjustLayer(id, entity: entity, pinch: pinch)
         }
     }
 
-    private func recordPinch(_ event: SpatialEventCollection.Event, hit: Entity, point: SIMD3<Float>) {
+    private func recordPinch(
+        _ event: SpatialEventCollection.Event,
+        hit: Entity,
+        point: SIMD3<Float>,
+        value: EntityTargetValue<SpatialEventCollection>
+    ) {
         guard let id = layerID(hit), targetID == nil || targetID == id else { return }
         targetID = id
         if pinches[event.id] == nil {
+            let depthOrigin = event.selectionRay.map { ray in
+                let origin = value.convert(ray.origin, from: .local, to: .scene)
+                return SIMD3(Float(origin.x), Float(origin.y), Float(origin.z))
+            } ?? .zero
             pinches[event.id] = Pinch(start: point, position: point,
-                                      timestamp: event.timestamp, hand: event.chirality)
+                                      timestamp: event.timestamp, hand: event.chirality, depthOrigin: depthOrigin)
         } else {
             pinches[event.id]?.position = point
         }
@@ -141,11 +153,13 @@ struct ImmersiveView: View {
         interaction = .move(origin: origin, midpoint: midpoint)
     }
 
-    private func adjustLayer(_ id: Int, pinch: Pinch) {
+    private func adjustLayer(_ id: Int, entity: Entity, pinch: Pinch) {
         guard let index = model.indexOfLayer(id: id) else { return }
         let displacement = pinch.position - pinch.start
         if case .pending = interaction {
-            interaction = adjustment(for: model.layers[index], displacement: displacement)
+            let origin = entity.position(relativeTo: nil)
+            interaction = depthAdjustment(from: pinch.depthOrigin, to: origin, displacement: displacement)
+                ?? adjustment(for: model.layers[index], displacement: displacement)
         }
 
         switch interaction {
@@ -164,9 +178,27 @@ struct ImmersiveView: View {
             let start = arc.root.convert(position: pinch.start, from: nil)
             let current = arc.root.convert(position: pinch.position, from: nil)
             arc.setProgress(arc.progress(dragging: start, to: current, from: initial))
+        case .depth(let origin, let axis, let minimumOffset):
+            let offset = max(minimumOffset, simd_dot(displacement, axis))
+            entity.setPosition(origin + axis * offset, relativeTo: nil)
         default:
             break
         }
+    }
+
+    private func depthAdjustment(
+        from viewer: SIMD3<Float>, to origin: SIMD3<Float>, displacement: SIMD3<Float>
+    ) -> Interaction? {
+        // Lock the horizontal push/pull axis when the gesture begins so turning does not bend the path.
+        let offset = origin - viewer
+        let horizontal = SIMD3(offset.x, 0, offset.z)
+        let distance = simd_length(horizontal)
+        guard distance > movementThreshold else { return nil }
+        let axis = horizontal / distance
+        let along = simd_dot(displacement, axis)
+        let across = simd_length(displacement - along * axis)
+        guard abs(along) >= movementThreshold, abs(along) > across * 1.25 else { return nil }
+        return .depth(origin: origin, axis: axis, minimumOffset: min(0, minimumDepth - distance))
     }
 
     private func adjustment(for layer: SoundLayer, displacement: SIMD3<Float>) -> Interaction {

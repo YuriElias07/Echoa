@@ -15,7 +15,8 @@ final class AppViewModel {
             filename: "pad-continuo",
             initialPosition: [-1.20, 1.45, -1.35],
             reverbLevel: -12,
-            echoFeedback: 0.5
+            echoFeedback: 0.5,
+            gainBoost: 6.02
         ),
         SoundLayer(
             id: 1,
@@ -25,7 +26,8 @@ final class AppViewModel {
             playback: .filtered(minimumCutoffHz: 2_200),
             reverbLevel: -12,
             echoFeedback: 0.6,
-            volume: 0.35
+            volume: 0.35,
+            gainBoost: 6.02
         ),
         SoundLayer(
             id: 2,
