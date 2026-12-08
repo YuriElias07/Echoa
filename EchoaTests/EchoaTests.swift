@@ -1,29 +1,54 @@
 import RealityKit
+import simd
 import Testing
 @testable import Echoa
 
 @MainActor
 struct EchoaTests {
-    @Test func availableLayerTogglesIndependently() throws {
+    @Test func layersStartSilentAndToggleIndependently() throws {
         let model = AppViewModel()
         let first = try #require(model.layers.indices.first)
         model.layers[first].isAvailable = true
         let id = model.layers[first].id
+        #expect(model.layers.allSatisfy { !$0.isOn })
 
         model.toggleLayer(id: id)
         #expect(model.layers.filter(\.isOn).map(\.id) == [id])
 
         model.toggleLayer(id: id)
-        #expect(model.layers.filter(\.isOn).isEmpty)
+        #expect(model.layers.allSatisfy { !$0.isOn })
     }
 
-    @Test func unavailableLayerStaysOff() throws {
+    @Test func ambientRoomPlaysAtLaunchAndStaysIdempotent() {
+        let ambient = AmbientRoomPlayer()
+
+        #expect(ambient.start())
+        #expect(ambient.start())
+    }
+
+    @Test func waveTrackVibratesWithoutChangingCutoffAndSettlesWhenOff() {
+        let track = WaveTrack()
+        track.setProgress(0.3)
+        let cutoff = track.cutoff
+        let rest = track.ball.position
+
+        track.activityTarget = 1
+        for _ in 0..<30 { track.animate(deltaTime: 0.033, reduceMotion: false) }
+        #expect(track.cutoff == cutoff)
+        #expect(simd_distance(track.ball.position, rest) > 0.001)
+
+        track.activityTarget = 0
+        for _ in 0..<300 { track.animate(deltaTime: 0.033, reduceMotion: false) }
+        #expect(simd_distance(track.ball.position, rest) < 0.0001)
+    }
+
+    @Test func unavailableLayerKeepsItsState() throws {
         let model = AppViewModel()
         let layer = try #require(model.layers.first { !$0.isAvailable })
 
         model.toggleLayer(id: layer.id)
 
-        #expect(model.layers.filter(\.isOn).isEmpty)
+        #expect(model.layers.first { $0.id == layer.id }?.isOn == layer.isOn)
     }
 
     @Test(arguments: [-0.5, 0.0, 0.4, 1.0, 1.5])
@@ -44,56 +69,4 @@ struct EchoaTests {
         }
     }
 
-    @Test func ribbonLengthensAsVolumeIncreases() {
-        let minimum = ShimmerRibbon.lengthFraction(forVolume: 0)
-        let middle = ShimmerRibbon.lengthFraction(forVolume: 0.5)
-        let maximum = ShimmerRibbon.lengthFraction(forVolume: 1)
-
-        #expect(minimum > 0)
-        #expect(minimum < middle)
-        #expect(middle < maximum)
-        #expect(maximum == 1)
-    }
-
-    @Test func ringBallMovesWithVolume() throws {
-        let rings = GeometricToys.makeRings()
-        let ball = try #require(rings.findEntity(named: "orbital-ball"))
-        GeometricToys.setRingVolume(0, on: rings)
-        let top = ball.position
-        GeometricToys.setRingVolume(0.5, on: rings)
-        #expect(top.y > 0)
-        #expect(abs(ball.position.y + top.y) < 0.001)
-    }
-
-    @Test func ringDragRemainsContinuousAcrossTheAngleSeam() {
-        let almostBottom = Float.pi - 0.04
-        let justPastBottom = -Float.pi + 0.04
-        let forward = GeometricToys.volumeChange(from: almostBottom, to: justPastBottom)
-        let backward = GeometricToys.volumeChange(from: justPastBottom, to: almostBottom)
-
-        #expect(forward > 0 && forward < 0.02)
-        #expect(abs(forward + backward) < 0.0001)
-    }
-
-    @Test func ringDragUsesTheObjectsLocalPlane() throws {
-        let root = GeometricToys.makeRings()
-        root.position = [0.4, 1.26, -1.1]
-        root.orientation = simd_quatf(angle: 0.8, axis: [0, 1, 0])
-        let diagonal = root.convert(position: [0.14, 0.14, 0], to: nil)
-        let angle = try #require(GeometricToys.ringAngle(at: diagonal, relativeTo: root))
-
-        #expect(abs(angle - .pi / 4) < 0.001)
-        #expect(GeometricToys.ringAngle(at: root.position, relativeTo: root) == nil)
-    }
-
-    @Test func stackPieceRisesWithVolume() throws {
-        let stack = GeometricToys.makeStack()
-        let piece = try #require(stack.findEntity(named: "lifting-piece"))
-        GeometricToys.setStackVolume(0, on: stack)
-        let rest = piece.position
-        GeometricToys.setStackVolume(1, on: stack)
-        #expect(piece.position.y > rest.y)
-        GeometricToys.setStackVolume(0, on: stack)
-        #expect(piece.position == rest)
-    }
 }

@@ -1,10 +1,10 @@
 # Áudios do Echoa
 
-Adicione quatro arquivos WAV mono nesta pasta, com os nomes abaixo:
+Adicione os arquivos abaixo para habilitar cada camada de áudio:
 
+- `ambient-room.mp3` toca como ruído ambiente da sala assim que o app abre, em loop infinito, também dentro da cena imersiva.
 - `pad-continuo.wav`
-- `shimmer.wav`
 - `arpejador.wav`
-- `pad-complementar.wav`
+- `pad-reverse.wav`
 
-Os arquivos devem ser harmonicamente compatíveis e preparados para repetição contínua. Os efeitos escolhidos no GarageBand devem estar presentes no áudio exportado. O app indica quando um arquivo ainda não está disponível.
+Os efeitos escolhidos no GarageBand devem estar presentes no áudio exportado. O pad deve ser preparado para repetição contínua.

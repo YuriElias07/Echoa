@@ -62,8 +62,6 @@ final class PadBalance {
     private static func material(_ color: UIColor) -> PhysicallyBasedMaterial {
         var material = PhysicallyBasedMaterial()
         material.baseColor = .init(tint: color)
-        material.emissiveColor = .init(color: color)
-        material.emissiveIntensity = 0.35
         material.roughness = 0.51
         return material
     }

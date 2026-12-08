@@ -25,10 +25,26 @@
           ],
         },
       ],
-    },
-    { "kind": "folder", "path": "EchoaTests", "target-membership": [ "EchoaTests" ] },
-    { "path": "AppIcon.icon", "target-membership": [ "Echoa/resources" ] },
-    {
+    }, {
+      "kind": "folder",
+      "path": "EchoaTests",
+      "target-membership": [
+        "EchoaTests",
+      ],
+      "membership-exceptions": [
+        {
+          "target": "Echoa",
+          "inclusions": [
+            "AppIcon.icon",
+          ],
+        }, {
+          "target": "EchoaTests",
+          "exclusions": [
+            "AppIcon.icon",
+          ],
+        },
+      ],
+    }, {
       "kind": "group",
       "name": "Products",
       "children": [

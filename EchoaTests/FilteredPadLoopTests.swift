@@ -5,11 +5,14 @@ import Testing
 
 struct FilteredPadLoopTests {
     private let sampleRate = 48_000.0
-    private let frameCount: AVAudioFrameCount = 8192
+    // Long enough for the 100 ms fade-in to finish before the measured half starts.
+    private let frameCount: AVAudioFrameCount = 16_384
 
     @Test func openCutoffPreservesInput() throws {
         let source = try tone(frequency: 6_000)
-        let output = try render(source, cutoff: 1)
+        let loop = try makeLoop(source, cutoff: 1)
+        loop.setAudible(true)
+        let output = try pull(loop, format: source.format, frames: Int(frameCount))
         let inputLevel = try rms(source)
         let outputLevel = try rms(output)
 
@@ -19,13 +22,33 @@ struct FilteredPadLoopTests {
     @Test func closedCutoffAttenuatesHighsMoreThanLows() throws {
         let lowTone = try tone(frequency: 93.75)
         let highTone = try tone(frequency: 6_000)
-        let lowOutput = try render(lowTone, cutoff: 0)
-        let highOutput = try render(highTone, cutoff: 0)
-        let lowLevel = try rms(lowOutput)
-        let highLevel = try rms(highOutput)
+        let lowLevel = try rms(try audibleOutput(for: lowTone, cutoff: 0))
+        let highLevel = try rms(try audibleOutput(for: highTone, cutoff: 0))
 
         #expect(lowLevel > 0.4)
         #expect(highLevel < lowLevel * 0.1)
+    }
+
+    @Test func staysSilentUntilMadeAudible() throws {
+        let source = try tone(frequency: 6_000)
+        let loop = try makeLoop(source, cutoff: 1)
+        let output = try pull(loop, format: source.format, frames: Int(frameCount))
+
+        #expect(try rms(output) == 0)
+    }
+
+    @Test func fadesOutCompletelyAfterBeingMuted() throws {
+        let source = try tone(frequency: 6_000)
+        let loop = try makeLoop(source, cutoff: 1)
+        loop.setAudible(true)
+        _ = try pull(loop, format: source.format, frames: Int(frameCount))
+
+        loop.setAudible(false)
+        let fadeFrames = FilteredPadLoop.fadeOutMilliseconds * 48
+        let tailLength = 8_192
+        let output = try pull(loop, format: source.format, frames: fadeFrames + tailLength)
+
+        #expect(try rms(output, from: fadeFrames) == 0)
     }
 
     private func tone(frequency: Double) throws -> AVAudioPCMBuffer {
@@ -39,25 +62,35 @@ struct FilteredPadLoopTests {
         return buffer
     }
 
-    private func render(_ source: AVAudioPCMBuffer, cutoff: Float) throws -> AVAudioPCMBuffer {
+    private func makeLoop(_ source: AVAudioPCMBuffer, cutoff: Float) throws -> FilteredPadLoop {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).caf")
         defer { try? FileManager.default.removeItem(at: url) }
         try AVAudioFile(forWriting: url, settings: source.format.settings).write(from: source)
 
         let loop = try FilteredPadLoop(url: url)
         loop.setCutoff(cutoff)
-        let output = try #require(AVAudioPCMBuffer(pcmFormat: source.format, frameCapacity: frameCount))
-        output.frameLength = frameCount
-        let status = loop.render(output.mutableAudioBufferList, frames: Int(frameCount))
+        return loop
+    }
+
+    private func audibleOutput(for source: AVAudioPCMBuffer, cutoff: Float) throws -> AVAudioPCMBuffer {
+        let loop = try makeLoop(source, cutoff: cutoff)
+        loop.setAudible(true)
+        return try pull(loop, format: source.format, frames: Int(frameCount))
+    }
+
+    private func pull(_ loop: FilteredPadLoop, format: AVAudioFormat, frames: Int) throws -> AVAudioPCMBuffer {
+        let output = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(frames)))
+        output.frameLength = AVAudioFrameCount(frames)
+        let status = loop.render(output.mutableAudioBufferList, frames: frames)
         try #require(status == 0)
         return output
     }
 
-    private func rms(_ buffer: AVAudioPCMBuffer) throws -> Float {
+    /// Measures from `start` to the end; by default only the second half, after the filter and fade settle.
+    private func rms(_ buffer: AVAudioPCMBuffer, from start: Int? = nil) throws -> Float {
         let samples = try #require(buffer.floatChannelData?[0])
         let end = Int(buffer.frameLength)
-        // Measure after the filter has settled.
-        let range = (end / 2)..<end
+        let range = (start ?? end / 2)..<end
         let sum = range.reduce(Float.zero) { $0 + samples[$1] * samples[$1] }
         return sqrt(sum / Float(range.count))
     }

@@ -7,33 +7,28 @@ final class AppViewModel {
     let immersiveSpaceID = "ImmersiveSpace"
     enum ImmersiveSpaceState { case closed, inTransition, open }
     var immersiveSpaceState = ImmersiveSpaceState.closed
+    let ambient = AmbientRoomPlayer()
 
     var layers: [SoundLayer] = [
         SoundLayer(
             id: 0,
             name: "Pad contínuo",
             filename: "pad-continuo",
-            initialPosition: [-1.00, 1.54, -1.55]
+            initialPosition: [-1.20, 1.45, -1.35]
         ),
         SoundLayer(
             id: 1,
-            name: "Shimmer",
-            filename: "shimmer",
-            initialPosition: [1.14, 1.72, -1.78],
-            volume: 0.2
+            name: "Arpejador",
+            filename: "arpejador",
+            initialPosition: [0.00, 1.55, -1.80],
+            volume: 0.35
         ),
         SoundLayer(
             id: 2,
-            name: "Arpejador",
-            filename: "arpejador",
-            initialPosition: [0.51, 1.25, -1.14]
-        ),
-        SoundLayer(
-            id: 3,
-            name: "Pad complementar",
-            filename: "pad-complementar",
-            initialPosition: [-0.52, 1.24, -1.18],
-            volume: 0.1
+            name: "Pad reverse",
+            filename: "pad-reverse",
+            initialPosition: [1.15, 1.40, -1.35],
+            volume: 0.5
         )
     ]
     func restorePositions() { resetCount += 1 }

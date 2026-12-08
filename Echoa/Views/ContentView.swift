@@ -3,7 +3,6 @@ import SwiftUI
 struct ContentView: View {
     @Environment(AppViewModel.self) private var model
 
-    private let columns = [GridItem(.adaptive(minimum: 250), spacing: 14)]
     private let lavender = Color(red: 0.76, green: 0.70, blue: 1)
 
     var body: some View {
@@ -18,32 +17,12 @@ struct ContentView: View {
                         .font(.title3.weight(.semibold))
                         .accessibilityAddTraits(.isHeader)
 
-                    LazyVGrid(columns: columns, spacing: 14) {
-                        gestureCard(
-                            "Ligar ou desligar",
-                            instruction: "Olhe para um objeto e faça uma pinça rápida.",
-                            symbol: "hand.pinch",
-                            color: lavender
-                        )
-                        gestureCard(
-                            "Ajustar o volume",
-                            instruction: "Deslize a bola, siga os anéis ou arraste a fita e as peças na vertical.",
-                            symbol: "arrow.up.and.down",
-                            color: Color(red: 1, green: 0.78, blue: 0.51)
-                        )
-                        gestureCard(
-                            "Mover um objeto",
-                            instruction: "Faça uma pinça com cada mão e mova as duas juntas.",
-                            symbol: "arrow.up.and.down.and.arrow.left.and.right",
-                            color: Color(red: 0.59, green: 0.85, blue: 1)
-                        )
-                        gestureCard(
-                            "Filtrar o som",
-                            instruction: "Arraste na vertical sobre a barra para abrir ou abafar o som.",
-                            symbol: "waveform",
-                            color: Color(red: 1, green: 0.68, blue: 0.85)
-                        )
-                    }
+                    gestureCard(
+                        "Controlar o pad",
+                        instruction: "Pinça rápida liga ou desliga. Deslize a bola na barra horizontal para controlar o arpejo.Na onda, subir abre o cutoff e descer fecha.",
+                        symbol: "hand.pinch",
+                        color: lavender
+                    )
                 }
 
                 ViewThatFits(in: .horizontal) {
@@ -56,23 +35,7 @@ struct ContentView: View {
             .padding(32)
             .frame(maxWidth: .infinity)
         }
-        .background {
-            GeometryReader { geometry in
-                Image("CoastalRoomPreview")
-                    .resizable()
-                    .scaledToFill()
-                    .frame(width: geometry.size.width, height: geometry.size.height)
-                    .clipped()
-                    .overlay {
-                        LinearGradient(
-                            colors: [.black.opacity(0.76), .black.opacity(0.62)],
-                            startPoint: .leading,
-                            endPoint: .trailing
-                        )
-                    }
-            }
-            .accessibilityHidden(true)
-        }
+        .background(Color(red: 0.12, green: 0.10, blue: 0.16))
         .environment(\.colorScheme, .dark)
     }
 

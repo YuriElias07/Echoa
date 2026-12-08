@@ -3,26 +3,24 @@ import RealityKit
 
 @MainActor
 final class SpatialAudioService {
-    private var filteredPad: (loop: FilteredPadLoop, player: AudioGeneratorController)?
-    private var players: [Int: AudioPlaybackController] = [:]
+    private var layers: [Int: (loop: FilteredPadLoop, player: AudioGeneratorController)] = [:]
+    private var pendingStops: [Int: Task<Void, Never>] = [:]
 
     func prepare(layer: SoundLayer, on entity: Entity) async -> Bool {
         guard let url = Bundle.main.url(forResource: layer.filename, withExtension: "wav") else {
             return false
         }
         do {
-            if layer.id == 0 {
-                let loop = try await Task.detached { try FilteredPadLoop(url: url) }.value
-                let player = try entity.prepareAudio(configuration: .init(), loop.renderHandler())
-                filteredPad = (loop, player)
-                return true
-            }
-            let resource = try await AudioFileResource(
-                contentsOf: url,
-                withName: layer.filename,
-                configuration: .init(shouldLoop: true)
-            )
-            players[layer.id] = entity.prepareAudio(resource)
+            let loop = try await Task.detached {
+                if layer.id == 1 {
+                    return try FilteredPadLoop(url: url, minimumCutoffHz: 2_200)
+                }
+                return try FilteredPadLoop(url: url)
+            }.value
+            let player = try entity.prepareAudio(configuration: .init(), loop.renderHandler())
+            pendingStops.removeValue(forKey: layer.id)?.cancel()
+            layers[layer.id]?.player.stop()
+            layers[layer.id] = (loop, player)
             return true
         } catch {
             return false
@@ -30,17 +28,21 @@ final class SpatialAudioService {
     }
 
     func update(_ layer: SoundLayer) {
-        let gain = layer.volume > 0 ? 20 * log10(layer.volume) : -.infinity
-        if layer.id == 0, let pad = filteredPad {
-            pad.loop.setCutoff(layer.cutoff)
-            pad.player.gain = gain
-            if layer.isOn && !pad.player.isPlaying { pad.player.play() }
-            if !layer.isOn && pad.player.isPlaying { pad.player.stop() }
-            return
+        guard let (loop, player) = layers[layer.id] else { return }
+        loop.setCutoff(layer.cutoff)
+        loop.setAudible(layer.isOn)
+        player.gain = layer.volume > 0 ? 20 * log10(layer.volume) : -.infinity
+        if layer.isOn {
+            pendingStops.removeValue(forKey: layer.id)?.cancel()
+            if !player.isPlaying { player.play() }
+        } else if player.isPlaying, pendingStops[layer.id] == nil {
+            let id = layer.id
+            pendingStops[id] = Task { [weak self, weak player] in
+                try? await Task.sleep(for: .milliseconds(FilteredPadLoop.fadeOutMilliseconds + 100))
+                guard !Task.isCancelled else { return }
+                player?.stop()
+                self?.pendingStops[id] = nil
+            }
         }
-        guard let player = players[layer.id] else { return }
-        player.gain = gain
-        if layer.isOn && !player.isPlaying { player.play() }
-        if !layer.isOn && player.isPlaying { player.pause() }
     }
 }

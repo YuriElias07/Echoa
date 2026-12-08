@@ -6,17 +6,17 @@ Criar uma experiência de relaxamento para Apple Vision Pro em que a pessoa comb
 
 ## Experiência
 
-- Quatro objetos aparecem desde o início, cada um representando uma camada: pad contínuo, shimmer, arpejador e um quarto pad a ser escolhido. O usuário fornecerá os áudios, que devem ser harmonicamente compatíveis.
+- A primeira versão contém somente o pad contínuo, representado por uma barra de equilíbrio e uma bola móvel. O movimento da bola controla o volume. Um gesto vertical ajusta o cutoff, e uma pinça rápida liga ou desliga o pad.
 - Todas as camadas começam desligadas. Ao selecionar um objeto, aparecem os controles temporários de volume e liga/desliga daquela camada.
 - A pessoa segura uma forma, move-a pelo espaço e a solta na posição desejada. Pode virar o corpo enquanto a segura para colocá-la atrás de si. A posição do objeto determina de onde o som correspondente é percebido.
 - Se um objeto estiver longe demais para alcançar, a pessoa pode selecioná-lo pelo olhar e trazê-lo de volta com um gesto. Um comando de reset retorna todos os objetos às suas respectivas posições iniciais.
 - O fader define o volume máximo da camada. A distância reduz o volume percebido; ao aproximar o objeto até uma distância confortável, o som alcança o nível definido no fader. Não deve ser necessário trazer o objeto para perto do rosto. As distâncias serão ajustadas em testes no aparelho.
-- As quatro camadas podem ser combinadas e controladas individualmente.
+- O MVP inicial mantém apenas uma camada de áudio para concentrar a experiência nos gestos do pad.
 
 ## Abordagens consideradas
 
-1. **Quatro objetos livres:** todos os sons podem ser posicionados ao redor do usuário. Abordagem escolhida por representar a experiência desejada desde o começo; formas visuais simples ajudam a conter o escopo.
-2. **Somente o arpejador móvel:** reduz o trabalho inicial, mas limita a composição espacial. Não escolhida.
+1. **Somente o pad contínuo:** escolha atual para concentrar a experiência nos gestos e controles de uma camada.
+2. **Várias camadas simultâneas:** adiadas para uma versão futura.
 
 ## Escopo e restrições
 
@@ -28,7 +28,7 @@ Criar uma experiência de relaxamento para Apple Vision Pro em que a pessoa comb
 
 ## Critérios para o MVP
 
-A pessoa consegue iniciar com os quatro sons desligados, ligar e desligar cada um, ajustar seu volume e combinar as camadas. Consegue mover cada objeto ao redor de si e perceber que a direção e a intensidade do som mudam conforme a posição. Consegue trazer de volta um objeto distante e retornar todos às posições iniciais. Os controles e as formas permanecem confortáveis de usar, sem exigir proximidade do rosto.
+A pessoa consegue ligar e desligar o pad, ajustar seu volume deslizando a bola pela barra e abrir ou fechar o cutoff com um gesto vertical. Pode reposicionar o objeto com as duas mãos e restaurar sua posição inicial.
 
 ## Decisões para o planejamento
 

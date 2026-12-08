@@ -6,13 +6,13 @@
     {
       "layers" : [
         {
-          "image-name" : "iconEchoa.png",
-          "name" : "iconEchoa",
+          "image-name" : "EchoIcon.png",
+          "name" : "EchoIcon",
           "position" : {
-            "scale" : 1.2,
+            "scale" : 1.26,
             "translation-in-points" : [
-              0,
-              0
+              -60,
+              43
             ]
           }
         }

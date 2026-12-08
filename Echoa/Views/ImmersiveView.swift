@@ -19,8 +19,8 @@ struct ImmersiveView: View {
     private enum Interaction {
         case pending
         case volume(Double, axis: SIMD3<Float>, travel: Float)
-        case orbitalVolume(Double, previousAngle: Float)
         case cutoff(Float)
+        case wave
         case move(origin: SIMD3<Float>, midpoint: SIMD3<Float>)
         case finished
     }
@@ -32,10 +32,19 @@ struct ImmersiveView: View {
 
     var body: some View {
         RealityView { content in
-            content.add(await CoastalRoom.make())
+            let room = await CoastalRoom.make()
+            content.add(room)
+            scene.curtains = CoastalRoom.curtains(in: room)
             for layer in model.layers {
                 let entity = scene.makeLayer(layer)
+                if room.components.has(ImageBasedLightComponent.self) {
+                    entity.components.set(ImageBasedLightReceiverComponent(imageBasedLight: room))
+                }
                 content.add(entity)
+                if layer.id == 1, let track = scene.waveTrack,
+                   let index = model.layers.firstIndex(where: { $0.id == layer.id }) {
+                    model.layers[index].cutoff = track.cutoff
+                }
                 let available = await scene.audio.prepare(layer: layer, on: entity)
                 if let index = model.layers.firstIndex(where: { $0.id == layer.id }) {
                     model.layers[index].isAvailable = available
@@ -107,7 +116,6 @@ struct ImmersiveView: View {
             model.toggleLayer(id: targetID)
         }
         if case .move = interaction {
-            scene.dragOrigins[targetID] = nil
             interaction = .finished
         }
     }
@@ -120,7 +128,7 @@ struct ImmersiveView: View {
 
         // Joining the second hand turns this pinch into a move.
         switch interaction {
-        case .volume(let initial, _, _), .orbitalVolume(let initial, _):
+        case .volume(let initial, _, _):
             model.layers[id].volume = initial
         case .cutoff(let initial):
             model.layers[id].cutoff = initial
@@ -128,38 +136,33 @@ struct ImmersiveView: View {
             break
         }
         let origin = entity.position(relativeTo: nil)
-        scene.dragOrigins[id] = origin
         interaction = .move(origin: origin, midpoint: midpoint)
     }
 
     private func adjustLayer(_ id: Int, pinch: Pinch) {
         let displacement = pinch.position - pinch.start
         if case .pending = interaction {
-            interaction = adjustment(for: model.layers[id], pinch: pinch, displacement: displacement)
+            interaction = adjustment(for: model.layers[id], displacement: displacement)
         }
 
         switch interaction {
         case .volume(let initial, let axis, let travel):
             model.layers[id].volume = initial + Double(simd_dot(displacement, axis) / travel)
-        case .orbitalVolume(let initial, let previousAngle):
-            guard let root = scene.visuals[id],
-                  let angle = GeometricToys.ringAngle(at: pinch.position, relativeTo: root) else { return }
-            model.layers[id].volume += GeometricToys.volumeChange(from: previousAngle, to: angle)
-            interaction = .orbitalVolume(initial, previousAngle: angle)
         case .cutoff(let initial):
-            model.layers[id].cutoff = initial + displacement.y / GeometricToys.travel
+            model.layers[id].cutoff = initial + displacement.y / 0.16
+        case .wave:
+            guard let track = scene.waveTrack else { return }
+            let localPoint = track.root.convert(position: pinch.position, from: nil)
+            let progress = track.progress(at: localPoint)
+            track.setProgress(progress)
+            model.layers[id].cutoff = track.cutoff
         default:
             break
         }
     }
 
-    private func adjustment(for layer: SoundLayer, pinch: Pinch, displacement: SIMD3<Float>) -> Interaction {
+    private func adjustment(for layer: SoundLayer, displacement: SIMD3<Float>) -> Interaction {
         guard simd_length(displacement) >= movementThreshold else { return .pending }
-        if layer.id == 2 {
-            guard let root = scene.visuals[layer.id],
-                  let angle = GeometricToys.ringAngle(at: pinch.start, relativeTo: root) else { return .pending }
-            return .orbitalVolume(layer.volume, previousAngle: angle)
-        }
         if layer.id == 0, let balance = scene.balance {
             let alongBar = simd_dot(displacement, balance.barDirection)
             if abs(alongBar) >= abs(displacement.y), abs(alongBar) >= movementThreshold {
@@ -167,12 +170,17 @@ struct ImmersiveView: View {
             }
             return abs(displacement.y) >= movementThreshold ? .cutoff(layer.cutoff) : .pending
         }
+        if layer.id == 1, scene.waveTrack != nil {
+            return .wave
+        }
+        if layer.id == 2, let reverse = scene.reverse {
+            return .volume(layer.volume, axis: reverse.barDirection, travel: reverse.volumeTravel)
+        }
         guard abs(displacement.y) >= movementThreshold else { return .pending }
-        return .volume(layer.volume, axis: [0, 1, 0], travel: GeometricToys.travel)
+        return .volume(layer.volume, axis: [0, 1, 0], travel: 0.16)
     }
 
     private func resetInteraction() {
-        if let targetID { scene.dragOrigins[targetID] = nil }
         pinches.removeAll()
         targetID = nil
         interaction = .pending
