@@ -9,7 +9,7 @@ struct EchoaApp: App {
             ContentView().environment(appModel)
                 .task { appModel.startAmbientSound() }
         }
-        .defaultSize(width: 770, height: 570)
+        .defaultSize(width: 1100, height: 630)
         ImmersiveSpace(id: appModel.immersiveSpaceID) {
             ImmersiveView().environment(appModel)
                 .onAppear { appModel.immersiveSpaceState = .open }
