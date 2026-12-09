@@ -1,8 +1,10 @@
 name: Echoa checks
 
 on:
+  push:
+    branches: ['**']
   pull_request:
-    branches: [developer, main]
+    branches: [develop, main]
   workflow_call:
 
 permissions:

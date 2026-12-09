@@ -7,13 +7,15 @@ struct EchoaApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView().environment(appModel)
+                .task { appModel.startAmbientSound() }
         }
+        .windowStyle(.plain)
+        .defaultSize(width: 1100, height: 630)
         ImmersiveSpace(id: appModel.immersiveSpaceID) {
             ImmersiveView().environment(appModel)
-                .preferredSurroundingsEffect(.dim(intensity: 0.2))
                 .onAppear { appModel.immersiveSpaceState = .open }
                 .onDisappear { appModel.immersiveSpaceState = .closed }
         }
-        .immersionStyle(selection: .constant(.mixed), in: .mixed)
+        .immersionStyle(selection: .constant(.full), in: .full)
     }
 }

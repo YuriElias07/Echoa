@@ -1,12 +1,12 @@
 # Releases do Echoa
 
-O workflow [TestFlight](../.github/workflows/testflight.yml) executa o mesmo archive Release de visionOS e o mesmo envio ao App Store Connect para `developer` e `main`. O gatilho é o push na branch de destino, que também acontece quando um pull request é integrado. Para publicar só após merges de PR, configure a exigência de pull request nas regras das duas branches. Os envios ficam em fila. O GitHub Actions define o número do build pela execução e pela tentativa para que a publicação possa selecionar exatamente o build que acabou de subir.
+O workflow [TestFlight](../.github/workflows/testflight.yml) cria o archive Release de visionOS e envia o build ao App Store Connect somente quando uma GitHub Release é publicada. Os envios ficam em fila. O GitHub Actions define o número do build pela execução e pela tentativa para que a publicação possa selecionar exatamente o build que acabou de subir.
 
-O workflow [Echoa checks](../.github/workflows/checks.yml) roda SwiftLint em modo estrito e compila e executa `EchoaTests` no simulador em PRs para as duas branches. O TestFlight reutiliza esses checks no commit que vai publicar. Antes do upload, ele também confere o ícone principal e a presença do `pad-continuo.wav` no archive.
+O workflow [Echoa checks](../.github/workflows/checks.yml) roda SwiftLint em modo estrito, compila o app e executa `EchoaTests` no simulador. Ele roda em pushes para qualquer branch e em PRs com destino a `develop` ou `main`. Quando uma release é publicada, o TestFlight chama os mesmos checks antes do archive. Antes do upload, ele também confere o ícone principal e a presença do `pad-continuo.wav` no archive.
 
 ## Releases no GitHub
 
-Publique uma GitHub Release usando uma das tags abaixo. O workflow usa o commit da tag e define a versão do app a partir dela. Para disparar o workflow, publique a release no GitHub. Criar só a tag ou salvar um rascunho deixa o workflow pendente.
+Publique uma GitHub Release usando uma das tags abaixo. O workflow usa o commit da tag e define a versão do app a partir dela. Criar apenas a tag ou salvar um rascunho não dispara o deploy.
 
 | Tag de exemplo | Destino |
 | --- | --- |
@@ -27,6 +27,6 @@ Para uma versão final, prepare a versão correspondente de visionOS no App Stor
    | `ASC_ISSUER_ID` | Issuer ID do App Store Connect. |
    | `ASC_PRIVATE_KEY` | Conteúdo integral do arquivo `.p8`. |
 
-4. Publique o workflow nas duas branches. Depois de um merge, acompanhe a execução em **Actions → TestFlight** e o processamento do build em **App Store Connect → TestFlight**. O botão **Run workflow** permite disparar manualmente para uma dessas branches.
+4. Depois de publicar a release no GitHub, acompanhe a execução em **Actions → TestFlight** e o processamento do build em **App Store Connect → TestFlight**.
 
 O upload disponibiliza o build para processamento no App Store Connect. A liberação para os grupos de testadores segue as configurações do app no TestFlight.
