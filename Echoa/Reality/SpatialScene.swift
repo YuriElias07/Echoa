@@ -48,9 +48,31 @@ final class SpatialScene {
         entity.position = layer.initialPosition
         entity.components.set(InputTargetComponent())
         entity.components.set(CollisionComponent(shapes: [hitShape]))
+        entity.components.set(HoverEffectComponent())
         entity.components.set(SpatialAudioComponent(directLevel: 0, reverbLevel: layer.reverbLevel))
         entities[layer.id] = entity
         return entity
+    }
+
+    func placeGuide(_ guide: Entity, for id: Int, expanded: Bool) {
+        guard let entity = entities[id] else { return }
+        if guide.parent !== entity {
+            guide.components.set(BillboardComponent())
+            entity.addChild(guide)
+        }
+        let height: Float = switch id {
+        case 0: 0.20
+        case 1: 0.30
+        case 2: 0.49
+        default: 0.62
+        }
+        let scale: Float = switch id {
+        case 0: 4
+        case 1: 3.2
+        default: 2.6
+        }
+        guide.scale = .init(repeating: scale)
+        guide.position = [0, height + (expanded ? 0.22 : 0), 0]
     }
 
     func update(layers: [SoundLayer], resetCount: Int) {
