@@ -1,8 +1,11 @@
 name: Echoa checks
 
 on:
+  push:
+    # These branches already run the checks through the TestFlight workflow.
+    branches-ignore: [develop, main]
   pull_request:
-    branches: [developer, main]
+    branches: [develop, main]
   workflow_call:
 
 permissions:

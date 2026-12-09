@@ -1,8 +1,8 @@
 # Releases do Echoa
 
-O workflow [TestFlight](../.github/workflows/testflight.yml) executa o mesmo archive Release de visionOS e o mesmo envio ao App Store Connect para `developer` e `main`. O gatilho é o push na branch de destino, que também acontece quando um pull request é integrado. Para publicar só após merges de PR, configure a exigência de pull request nas regras das duas branches. Os envios ficam em fila. O GitHub Actions define o número do build pela execução e pela tentativa para que a publicação possa selecionar exatamente o build que acabou de subir.
+O workflow [TestFlight](../.github/workflows/testflight.yml) executa o mesmo archive Release de visionOS e o mesmo envio ao App Store Connect para `develop` e `main`. O gatilho é o push na branch de destino, que também acontece quando um pull request é integrado. Para publicar só após merges de PR, configure a exigência de pull request nas regras das duas branches. Os envios ficam em fila. O GitHub Actions define o número do build pela execução e pela tentativa para que a publicação possa selecionar exatamente o build que acabou de subir.
 
-O workflow [Echoa checks](../.github/workflows/checks.yml) roda SwiftLint em modo estrito e compila e executa `EchoaTests` no simulador em PRs para as duas branches. O TestFlight reutiliza esses checks no commit que vai publicar. Antes do upload, ele também confere o ícone principal e a presença do `pad-continuo.wav` no archive.
+O workflow [Echoa checks](../.github/workflows/checks.yml) roda SwiftLint em modo estrito, compila o app e executa `EchoaTests` no simulador. Ele roda diretamente nos pushes das branches de trabalho e nos PRs com destino a `develop` ou `main`. Nos pushes para `develop` e `main`, o TestFlight chama os mesmos checks antes de criar e enviar o archive. Antes do upload, ele também confere o ícone principal e a presença do `pad-continuo.wav` no archive.
 
 ## Releases no GitHub
 

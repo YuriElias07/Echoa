@@ -2,7 +2,7 @@ name: TestFlight
 
 on:
   push:
-    branches: [developer, main]
+    branches: [develop, main]
   workflow_dispatch:
   release:
     types: [published]
@@ -18,7 +18,7 @@ jobs:
   route:
     if: >-
       github.event_name == 'release' ||
-      ((github.ref == 'refs/heads/developer' || github.ref == 'refs/heads/main') &&
+      ((github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main') &&
       github.event.deleted != true)
     runs-on: ubuntu-latest
     outputs:
