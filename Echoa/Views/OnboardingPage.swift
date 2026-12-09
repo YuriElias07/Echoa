@@ -36,7 +36,7 @@ enum OnboardingPage {
     var title: LocalizedStringKey {
         switch self {
         case .pinch: "Ligue um som"
-        case .volume: "Ajuste o volume"
+        case .volume: "Interaja com as peças"
         case .move: "Mova o som"
         case .ready: "Explore no seu ritmo"
         case .about: "Quem é Yuri Elias?"
@@ -45,10 +45,10 @@ enum OnboardingPage {
 
     var instructions: LocalizedStringKey {
         switch self {
-        case .pinch: "Olhe para um objeto flutuante. Junte o polegar e o indicador e solte logo em seguida."
-        case .volume: "Olhe para a bola da Gangorra, faça uma pinça e deslize a bola pela barra."
-        case .move: "Faça uma pinça com uma mão e empurre ou puxe para mudar a distância do objeto."
-        case .ready: "Combine os sons e encontre um lugar para cada um na sala."
+        case .pinch: "Olhe para a peça e faça uma pinça rápida."
+        case .volume: "Faça uma pinça e mova uma parte da peça."
+        case .move: "Puxe ou empurre com uma mão.\nPara os lados, use duas."
+        case .ready: "Combine os sons na Sala Cromática."
         case .about:
             """
             Sou Yuri Elias, criador do Echoa. Fiz essa experiência para explorar \
@@ -57,13 +57,9 @@ enum OnboardingPage {
         }
     }
 
-    var detail: LocalizedStringKey {
+    var detail: LocalizedStringKey? {
         switch self {
-        case .pinch: "A mesma pinça rápida desliga o som com um fade."
-        case .volume: "A posição da bola na barra define o volume."
-        case .move: "Com duas mãos, você também pode mover o objeto para os lados."
-        case .ready:
-            "Na Onda, a bola no topo deixa o som mais aberto. No vale, ele fica mais suave."
+        case .pinch, .volume, .move, .ready: nil
         case .about: "No Echoa, cada objeto é uma maneira de mudar o que você ouve ou de onde o som vem."
         }
     }

@@ -17,7 +17,7 @@ final class AppViewModel {
             initialPosition: [-2.185, 1.47, -5.22], // Mesa lateral, above the lamp.
             reverbLevel: -12,
             echoFeedback: 0.5,
-            gainBoost: 6.02
+            gainBoost: 12.04
         ),
         SoundLayer(
             id: 1,
@@ -37,7 +37,8 @@ final class AppViewModel {
             initialPosition: [0.72, 0.65, -2.11], // Mesa baixa verde.
             reverbLevel: -12,
             echoFeedback: 0.5,
-            volume: 0.5
+            volume: 0.5,
+            gainBoost: -6.02
         ),
         SoundLayer(
             id: 3,

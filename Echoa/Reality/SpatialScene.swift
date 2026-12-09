@@ -3,6 +3,7 @@ import simd
 
 @MainActor
 final class SpatialScene {
+    static let guideEntityName = "object-guide"
     let audio = SpatialAudioService()
     private(set) var entities: [Int: ModelEntity] = [:]
     private var visuals: [Int: Entity] = [:]
@@ -57,6 +58,7 @@ final class SpatialScene {
     func placeGuide(_ guide: Entity, for id: Int, expanded: Bool) {
         guard let entity = entities[id] else { return }
         if guide.parent !== entity {
+            guide.name = Self.guideEntityName
             guide.components.set(BillboardComponent())
             entity.addChild(guide)
         }

@@ -81,10 +81,12 @@ struct ContentView: View {
             Text(page.instructions)
                 .font(.system(size: 23))
                 .frame(maxWidth: 438, alignment: .leading)
-            Text(page.detail)
-                .font(.system(size: 17))
-                .foregroundStyle(Palette.secondary)
-                .frame(maxWidth: 418, alignment: .leading)
+            if let detail = page.detail {
+                Text(detail)
+                    .font(.system(size: 17))
+                    .foregroundStyle(Palette.secondary)
+                    .frame(maxWidth: 418, alignment: .leading)
+            }
         }
         .foregroundStyle(Palette.ink)
         .fixedSize(horizontal: false, vertical: true)

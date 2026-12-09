@@ -31,14 +31,9 @@ struct ImmersiveView: View {
     @State private var pinches: [SpatialEventCollection.Event.ID: Pinch] = [:]
     @State private var targetID: Int?
     @State private var interaction = Interaction.pending
-    @State private var guide: GuidePresentation?
+    @State private var openGuideID: Int?
     private let movementThreshold: Float = 0.008
     private let minimumDepth: Float = 0.65
-
-    private struct GuidePresentation: Equatable {
-        let layerID: Int
-        let token = UUID()
-    }
 
     var body: some View {
         RealityView { content, attachments in
@@ -52,7 +47,7 @@ struct ImmersiveView: View {
                 }
                 content.add(entity)
                 if let label = attachments.entity(for: layer.id) {
-                    scene.placeGuide(label, for: layer.id, expanded: guide?.layerID == layer.id)
+                    scene.placeGuide(label, for: layer.id, expanded: openGuideID == layer.id)
                 }
                 if layer.id == 1, let track = scene.waveTrack,
                    let index = model.indexOfLayer(id: layer.id) {
@@ -67,13 +62,15 @@ struct ImmersiveView: View {
             scene.update(layers: model.layers, resetCount: model.resetCount)
             for layer in model.layers {
                 if let label = attachments.entity(for: layer.id) {
-                    scene.placeGuide(label, for: layer.id, expanded: guide?.layerID == layer.id)
+                    scene.placeGuide(label, for: layer.id, expanded: openGuideID == layer.id)
                 }
             }
         } attachments: {
             ForEach(model.layers) { layer in
                 Attachment(id: layer.id) {
-                    SoundObjectGuide(layer: layer, expanded: guide?.layerID == layer.id)
+                    SoundObjectGuide(layer: layer, expanded: openGuideID == layer.id) {
+                        openGuideID = openGuideID == layer.id ? nil : layer.id
+                    }
                 }
             }
         }
@@ -83,15 +80,6 @@ struct ImmersiveView: View {
                 updatePinches(value)
                 resetInteraction()
             })
-        .task(id: guide) {
-            guard let shown = guide else { return }
-            do {
-                try await Task.sleep(for: .seconds(5))
-                if guide == shown { guide = nil }
-            } catch {
-                // A new gesture replaced this hint.
-            }
-        }
         .task(id: reduceMotion) {
             let start = CACurrentMediaTime()
             var previous = start
@@ -139,7 +127,6 @@ struct ImmersiveView: View {
         guard let id = layerID(hit), targetID == nil || targetID == id else { return }
         targetID = id
         if pinches[event.id] == nil {
-            if pinches.isEmpty { guide = GuidePresentation(layerID: id) }
             let depthOrigin = event.selectionRay.map { ray in
                 let origin = value.convert(ray.origin, from: .local, to: .scene)
                 return SIMD3(Float(origin.x), Float(origin.y), Float(origin.z))
@@ -153,7 +140,6 @@ struct ImmersiveView: View {
 
     private func endPinch(_ event: SpatialEventCollection.Event, point: SIMD3<Float>) {
         guard let pinch = pinches.removeValue(forKey: event.id), let targetID else { return }
-        if event.phase == .cancelled, pinches.isEmpty { guide = nil }
         if case .pending = interaction, pinches.isEmpty, event.phase == .ended,
            event.timestamp - pinch.timestamp < 0.4,
            simd_distance(point, pinch.start) < movementThreshold {
@@ -165,7 +151,7 @@ struct ImmersiveView: View {
     }
 
     private func moveLayer(_ id: Int, entity: Entity, midpoint: SIMD3<Float>) {
-        guide = nil
+        openGuideID = nil
         if case .move(let origin, let startMidpoint) = interaction {
             entity.setPosition(origin + midpoint - startMidpoint, relativeTo: nil)
             return
@@ -216,7 +202,7 @@ struct ImmersiveView: View {
         default:
             return
         }
-        guide = nil
+        openGuideID = nil
     }
 
     private func depthAdjustment(
@@ -265,6 +251,8 @@ struct ImmersiveView: View {
     private func layerID(_ entity: Entity) -> Int? {
         var current: Entity? = entity
         while let node = current {
+            // A pinch on the help attachment belongs to its SwiftUI button.
+            if node.name == SpatialScene.guideEntityName { return nil }
             if node.name.hasPrefix("layer-") {
                 return Int(node.name.dropFirst("layer-".count))
             }

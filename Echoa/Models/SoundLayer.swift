@@ -29,8 +29,7 @@ struct SoundLayer: Identifiable {
     }
     var isOn = false
     var isAvailable = false
-    /// Make-up gain in decibels for sounds recorded too quietly. It is applied inside the loop, before the
-    /// limiter, so it makes the sound louder without letting its peaks clip.
+    /// Per-sound gain adjustment in decibels, applied inside the loop before the limiter.
     var gainBoost = 0.0
 
     /// The volume as the decibels the player should use.
@@ -38,7 +37,7 @@ struct SoundLayer: Identifiable {
         volume > 0 ? 20 * log10(volume) : -.infinity
     }
 
-    /// The make-up gain as a plain multiplier.
+    /// The per-sound gain adjustment as a linear multiplier.
     var boostFactor: Float {
         Float(pow(10, gainBoost / 20))
     }

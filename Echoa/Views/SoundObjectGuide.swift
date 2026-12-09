@@ -3,22 +3,19 @@ import SwiftUI
 struct SoundObjectGuide: View {
     let layer: SoundLayer
     let expanded: Bool
+    let toggleHelp: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                Circle()
-                    .fill(accent)
-                    .frame(width: 10, height: 10)
-                    .accessibilityHidden(true)
-                Text(layer.name)
-                    .font(.system(size: 20, weight: .semibold))
-            }
+            helpButton
             if expanded {
                 Text(instruction)
                     .font(.system(size: 17, weight: .semibold))
+                Text(response)
+                    .font(.system(size: 15))
+                    .foregroundStyle(Color("OnboardingSecondary"))
                 Divider()
-                Text("Uma pinça rápida liga ou desliga. Empurre ou puxe com uma mão para mudar a distância.")
+                Text("Pinça rápida para ligar ou desligar.")
                     .font(.system(size: 15))
                     .foregroundStyle(Color("OnboardingSecondary"))
             }
@@ -29,15 +26,45 @@ struct SoundObjectGuide: View {
         .foregroundStyle(Color("OnboardingInk"))
         .background(Color("OnboardingPaper"), in: .rect(cornerRadius: expanded ? 16 : 22))
         .fixedSize()
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain)
+    }
+
+    private var helpButton: some View {
+        Button(action: toggleHelp) {
+            HStack(spacing: 8) {
+                Circle()
+                    .fill(accent)
+                    .frame(width: 10, height: 10)
+                    .accessibilityHidden(true)
+                Text(layer.name)
+                    .font(.system(size: 20, weight: .semibold))
+                Text("?")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(expanded ? Color("OnboardingPaper") : Color("OnboardingInk"))
+                    .frame(minWidth: 32, minHeight: 32)
+                    .background(expanded ? Color("OnboardingCobalt") : Color("OnboardingSand"), in: .circle)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(expanded ? "Fechar ajuda de \(layer.name)" : "Como usar: \(layer.name)")
     }
 
     private var instruction: LocalizedStringKey {
         switch layer.id {
-        case 0: "Deslize a bola pela barra para ajustar o volume. Arraste na vertical para filtrar o som."
-        case 1: "Deslize a bola pela onda. No topo, o som fica mais aberto. No vale, fica mais suave."
-        case 2: "Suba ou desça o disco para ajustar o volume."
-        default: "Deslize a peça pelo arco. O som para de avançar quando você para de mover a peça."
+        case 0: "Role a bola pela barra para ajustar o volume."
+        case 1: "Role a bola pela onda."
+        case 2: "Deslize o disco para ajustar o volume."
+        default: "Deslize a peça pelo arco para avançar o som."
+        }
+    }
+
+    private var response: LocalizedStringKey {
+        switch layer.id {
+        case 0: "Arraste para cima ou para baixo para deixar o som mais aberto ou suave."
+        case 1: "No alto, o som abre. Nos vales, fica mais suave."
+        case 2: "Para cima aumenta. Para baixo diminui."
+        default: "Quando a peça para, o som deixa de avançar."
         }
     }
 
