@@ -1,9 +1,6 @@
 name: TestFlight
 
 on:
-  push:
-    branches: [develop, main]
-  workflow_dispatch:
   release:
     types: [published]
 
@@ -16,10 +13,6 @@ concurrency:
 
 jobs:
   route:
-    if: >-
-      github.event_name == 'release' ||
-      ((github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main') &&
-      github.event.deleted != true)
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.destination.outputs.version }}
@@ -33,24 +26,21 @@ jobs:
           IS_PRERELEASE: ${{ github.event.release.prerelease }}
         run: |
           set -euo pipefail
-          version=""
+          if [[ "$RELEASE_TAG" =~ ^(rc-[1-9][0-9]*\.)?echoa_v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            prefix="${BASH_REMATCH[1]}"
+            version="${BASH_REMATCH[2]}.${BASH_REMATCH[3]}.${BASH_REMATCH[4]}"
+          else
+            echo "::error::Use rc-1.echoa_v1.0.0 for TestFlight or echoa_v1.0.0 for the App Store."
+            exit 1
+          fi
+
           app_store=false
-          if [[ "$GITHUB_EVENT_NAME" == release ]]; then
-            if [[ "$RELEASE_TAG" =~ ^(rc-[1-9][0-9]*\.)?echoa_v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
-              prefix="${BASH_REMATCH[1]}"
-              version="${BASH_REMATCH[2]}.${BASH_REMATCH[3]}.${BASH_REMATCH[4]}"
-            else
-              echo "::error::Use rc-1.echoa_v1.0.0 for TestFlight or echoa_v1.0.0 for the App Store."
+          if [[ -z "$prefix" ]]; then
+            if [[ "$IS_PRERELEASE" == true ]]; then
+              echo "::error::A stable tag must be published as a regular release."
               exit 1
             fi
-
-            if [[ -z "$prefix" ]]; then
-              if [[ "$IS_PRERELEASE" == true ]]; then
-                echo "::error::A stable tag must be published as a regular release."
-                exit 1
-              fi
-              app_store=true
-            fi
+            app_store=true
           fi
           printf 'version=%s\napp_store=%s\n' "$version" "$app_store" >> "$GITHUB_OUTPUT"
 
@@ -66,7 +56,7 @@ jobs:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
 
     steps:
-      - name: Check out the branch commit
+      - name: Check out the release commit
         uses: actions/checkout@v6
         with:
           persist-credentials: false
@@ -103,10 +93,6 @@ jobs:
           )
 
           build_number="${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
-          build_settings=("CURRENT_PROJECT_VERSION=$build_number")
-          if [[ -n "$ECHOA_APP_VERSION" ]]; then
-            build_settings+=("MARKETING_VERSION=$ECHOA_APP_VERSION")
-          fi
 
           xcodebuild -version
           xcodebuild archive \
@@ -115,7 +101,8 @@ jobs:
             -configuration Release \
             -destination 'generic/platform=visionOS' \
             -archivePath "$work_dir/Echoa.xcarchive" \
-            "${build_settings[@]}" \
+            "CURRENT_PROJECT_VERSION=$build_number" \
+            "MARKETING_VERSION=$ECHOA_APP_VERSION" \
             "${auth[@]}"
 
           app="$work_dir/Echoa.xcarchive/Products/Applications/Echoa.app"
@@ -135,7 +122,6 @@ jobs:
             -exportPath "$work_dir/export" \
             -exportOptionsPlist .github/TestFlightExportOptions.plist \
             "${auth[@]}"
-
 
           if [[ "$ECHOA_SUBMIT_TO_STORE" == true ]]; then
             export ECHOA_ASC_KEY_PATH="$key_path"
