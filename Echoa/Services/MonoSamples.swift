@@ -2,7 +2,7 @@ import AVFAudio
 
 /// A whole audio file mixed down to one channel, ready for a render thread to read.
 nonisolated struct MonoSamples: Sendable {
-    let samples: [Float]
+    private(set) var samples: [Float]
     /// How far to advance per 48 kHz output frame so the file plays at its natural pitch.
     let playbackStep: Double
 
@@ -23,5 +23,18 @@ nonisolated struct MonoSamples: Sendable {
             return sum / Float(channelCount)
         }
         playbackStep = buffer.format.sampleRate / 48_000
+    }
+
+    /// Blend the end into the beginning once, before playback starts.
+    mutating func blendLoopSeam(seconds: Double) {
+        guard seconds.isFinite, seconds > 0 else { return }
+        let count = Int(min(Double(samples.count / 2), seconds * 48_000 * playbackStep))
+        guard count > 1 else { return }
+        let tail = samples.count - count
+        for index in 0..<count {
+            let phase = Float(index) / Float(count - 1) * .pi / 2
+            samples[index] = samples[tail + index] * cos(phase) + samples[index] * sin(phase)
+        }
+        samples.removeLast(count)
     }
 }

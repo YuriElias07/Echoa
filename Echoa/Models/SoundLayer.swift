@@ -7,14 +7,18 @@ struct SoundLayer: Identifiable {
         case filtered(minimumCutoffHz: Float)
         /// A sound that plays only as far as something has moved, always forward, whichever way it goes.
         case followsMovement
+        /// A soft bowed string synthesized in real time, advanced by the object's movement.
+        case softString
     }
 
     let id: Int
     let name: String
     let filename: String
+    /// Offset from the listener at room entry, in a level frame facing their viewing direction.
     let initialPosition: SIMD3<Float>
     var fileExtension = "wav"
     var playback = Playback.filtered(minimumCutoffHz: 180)
+    var loopCrossfadeSeconds: Double = 0
     /// How much of the sound is sent to the scene reverb, in decibels.
     var reverbLevel = 0.0
     /// How much each echo feeds the next one after the sound goes quiet. 0 means no echo tail.
@@ -31,6 +35,8 @@ struct SoundLayer: Identifiable {
     var isAvailable = false
     /// Per-sound gain adjustment in decibels, applied inside the loop before the limiter.
     var gainBoost = 0.0
+    /// Fixed linear gain after the limiter, independent of the object's volume control.
+    var outputScale: Float = 1
 
     /// The volume as the decibels the player should use.
     var volumeDecibels: Double {

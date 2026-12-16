@@ -108,6 +108,18 @@ struct MotionLoopTests {
         #expect(output.allSatisfy { abs($0) <= 1 })
     }
 
+    @Test func synthesizedStringRespondsToMovementAndStopsWithoutAnEchoTail() throws {
+        let loop = MotionLoop.softString(makeupGain: 1)
+        loop.setAudible(true)
+        loop.setTravelled(0.5)
+        let playing = try pull(loop, frames: 24_000)
+        #expect(playing.contains { abs($0) > 0.001 })
+
+        loop.setTravelled(0.5)
+        let stopped = try pull(loop, frames: 10_000)
+        #expect(stopped.suffix(1_000).allSatisfy { $0 == 0 })
+    }
+
     private func render(travelled: Double, audible: Bool, frames: Int) throws -> [Float] {
         let loop = try makeLoop(length: longRecording)
         loop.setAudible(audible)

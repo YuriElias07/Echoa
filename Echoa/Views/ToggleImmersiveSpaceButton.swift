@@ -49,7 +49,13 @@ struct ToggleImmersiveSpaceButton: View {
                 }
             }
         } label: {
-            Text(appModel.immersiveSpaceState == .open ? "Sair da experiência" : "Entrar na experiência")
+            if appModel.immersiveSpaceState == .open {
+                Text("Sair da experiência")
+            } else if appModel.focusPlayer != nil {
+                Text("Voltar ao cenário")
+            } else {
+                Text("Entrar na experiência")
+            }
         }
         .disabled(appModel.immersiveSpaceState == .inTransition)
         .animation(.none, value: 0)

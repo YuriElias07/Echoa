@@ -14,21 +14,22 @@ final class PadBalance {
     var volumeTravel: Float { 2 * travelLimit }
     var barDirection: SIMD3<Float> { pivot.orientation(relativeTo: nil).act([1, 0, 0]) }
 
+    var hintTravel: SIMD3<Float> {
+        // Undo the ball's rolling rotation to keep the cue parallel to the beam.
+        ball.orientation.inverse.act([ball.position.x <= 0 ? 0.020 : -0.020, 0, 0])
+    }
+
     init(volume: Double) {
-        let porcelain = PhysicallyBasedMaterial.echoa(
-            UIColor(red: 0.82, green: 0.91, blue: 0.92, alpha: 1), roughness: 0.51
-        )
-        let coral = PhysicallyBasedMaterial.echoa(
-            UIColor(red: 0.95, green: 0.36, blue: 0.28, alpha: 1), roughness: 0.51
-        )
+        let structure = PhysicallyBasedMaterial.echoa(SoundObjectPalette.indigo, roughness: 0.51)
+        let ballMaterial = PhysicallyBasedMaterial.echoa(SoundObjectPalette.honey, roughness: 0.51)
         let base = ModelEntity(
             mesh: .generateBox(size: [0.23, 0.026, 0.14], cornerRadius: 0.012),
-            materials: [porcelain]
+            materials: [structure]
         )
         base.position.y = -0.151
         root.addChild(base)
         if let arcMesh = Self.makeCradle() {
-            let cradle = ModelEntity(mesh: arcMesh, materials: [porcelain])
+            let cradle = ModelEntity(mesh: arcMesh, materials: [structure])
             cradle.position.y = -0.027
             root.addChild(cradle)
         }
@@ -37,12 +38,12 @@ final class PadBalance {
         root.addChild(pivot)
         let beam = ModelEntity(
             mesh: .generateBox(size: [0.43, 0.014, 0.082], cornerRadius: 0.006),
-            materials: [porcelain]
+            materials: [structure]
         )
         beam.components.set(InputTargetComponent())
         beam.components.set(CollisionComponent(shapes: [.generateBox(size: [0.43, 0.014, 0.082])]))
         pivot.addChild(beam)
-        ball = ModelEntity(mesh: .generateSphere(radius: ballRadius), materials: [coral])
+        ball = ModelEntity(mesh: .generateSphere(radius: ballRadius), materials: [ballMaterial])
         pivot.addChild(ball)
         ball.components.set(InputTargetComponent())
         ball.components.set(CollisionComponent(shapes: [.generateSphere(radius: ballRadius)]))

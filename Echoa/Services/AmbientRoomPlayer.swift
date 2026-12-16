@@ -1,15 +1,14 @@
 import AVFoundation
 import OSLog
 
-/// The room tone: a plain stereo loop that starts with the app and ignores the 360 spatial audio.
-/// Only the objects' sounds are placed in the room; this one plays the same wherever you look.
-@MainActor
-final class AmbientRoomPlayer {
+actor AmbientRoomPlayer {
     private static let volume: Float = 0.35
     private let logger = Logger(subsystem: "Echoa", category: "AmbientRoom")
     private var player: AVAudioPlayer?
 
     var isPlaying: Bool { player?.isPlaying ?? false }
+
+    func pause() { player?.pause() }
 
     @discardableResult
     func start() -> Bool {

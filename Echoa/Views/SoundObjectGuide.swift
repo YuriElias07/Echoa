@@ -53,9 +53,9 @@ struct SoundObjectGuide: View {
     private var instruction: LocalizedStringKey {
         switch layer.id {
         case 0: "Role a bola pela barra para ajustar o volume."
-        case 1: "Role a bola pela onda."
+        case 1: "Pince a bola e siga a onda. O mar fica mais alto nas cristas e mais baixo nos vales."
         case 2: "Deslize o disco para ajustar o volume."
-        default: "Deslize a peça pelo arco para avançar o som."
+        default: "Pince uma folha e gire o catavento."
         }
     }
 
@@ -64,7 +64,7 @@ struct SoundObjectGuide: View {
         case 0: "Arraste para cima ou para baixo para deixar o som mais aberto ou suave."
         case 1: "No alto, o som abre. Nos vales, fica mais suave."
         case 2: "Para cima aumenta. Para baixo diminui."
-        default: "Quando a peça para, o som deixa de avançar."
+        default: "Gire para a direita para ouvir mais as folhas ou para a esquerda para suavizar a brisa."
         }
     }
 

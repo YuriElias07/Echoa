@@ -11,20 +11,20 @@ final class WaveTrack {
 
     let root = Entity()
     let ball: ModelEntity
-    /// 0...1 while the arpeggiator plays (it grows with the cutoff); 0 keeps the string still.
+    /// The ocean volume drives the rail motion. Zero lets the rail settle.
     var activityTarget: Float = 0
 
-    private let amplitude: Float = 0.13
+    private let amplitude: Float = 0.085
     private let width: Float = 0.82
-    private let waveCount: Float = 4.5
+    private let waveCount: Float = 2.5
     private let railRadius: Float = 0.014
     private let steps = 240
     private let sides = 16
-    private let vibrationAmplitude: Float = 0.075
+    private let vibrationAmplitude: Float = 0.025
     private let ringDirections: [SIMD2<Float>]
 
     private var railMesh: LowLevelMesh?
-    private var progress: Float = 0.5
+    private(set) var progress: Float = 0.5
     private var activity: Float = 0
     private var wavePhase: Float = 0
     private var isSettled = false
@@ -35,13 +35,10 @@ final class WaveTrack {
             let angle = Float(side) / Float(sideCount) * 2 * .pi
             return SIMD2(cos(angle), sin(angle))
         }
-        let trackMaterial = PhysicallyBasedMaterial.echoa(
-            UIColor(red: 0.93, green: 0.72, blue: 0.52, alpha: 1), roughness: 0.34
-        )
-        let ballMaterial = PhysicallyBasedMaterial.echoa(
-            UIColor(red: 0.96, green: 0.42, blue: 0.30, alpha: 1), roughness: 0.34
-        )
+        let trackMaterial = PhysicallyBasedMaterial.echoa(SoundObjectPalette.petrol, roughness: 0.34)
+        let ballMaterial = PhysicallyBasedMaterial.echoa(SoundObjectPalette.honey, roughness: 0.27)
         ball = ModelEntity(mesh: .generateSphere(radius: 0.047), materials: [ballMaterial])
+        ball.components.set(CollisionComponent(shapes: [.generateSphere(radius: 0.055)]))
         if let mesh = makeRail(), let resource = try? MeshResource(from: mesh) {
             railMesh = mesh
             let rail = ModelEntity(mesh: resource, materials: [trackMaterial])
@@ -55,11 +52,54 @@ final class WaveTrack {
         }
         ball.name = "wave-ball"
         root.addChild(ball)
+        setInteractionEnabled(false)
         setProgress(0.5)
     }
 
-    func progress(at point: SIMD3<Float>) -> Float {
-        min(1, max(0, (point.x + width / 2) / width))
+    func setInteractionEnabled(_ enabled: Bool) {
+        var target = ball.components[InputTargetComponent.self] ?? InputTargetComponent()
+        if target.isEnabled != enabled || !ball.components.has(InputTargetComponent.self) {
+            target.isEnabled = enabled
+            ball.components.set(target)
+        }
+    }
+
+    /// A short chord along the resting rail. Limit travel even on the steepest slopes.
+    var hintTravel: SIMD3<Float> {
+        let next = progress + (progress <= 0.5 ? 0.026 : -0.026)
+        let delta = SIMD3((next - progress) * width, baseHeight(at: next) - baseHeight(at: progress), 0)
+        return delta * min(1, 0.024 / simd_length(delta))
+    }
+
+    /// Follow adjacent segments of the visible rail, so a nearby turn cannot steal the pinch.
+    func drag(by delta: SIMD3<Float>) {
+        guard delta.x.isFinite, delta.y.isFinite, delta.x != 0 || delta.y != 0 else { return }
+        let start = point(at: progress)
+        let target = start + SIMD3(delta.x, delta.y, 0)
+        var best = progress
+        var bestDistance = simd_distance_squared(target, start)
+        for direction in [1, -1] {
+            var from = progress
+            var segment = direction > 0 ? Int(floor(from * Float(steps))) + 1 : Int(ceil(from * Float(steps))) - 1
+            while (0...steps).contains(segment) {
+                let endProgress = Float(segment) / Float(steps)
+                let startPoint = point(at: from)
+                let edge = point(at: endProgress) - startPoint
+                let lengthSquared = simd_length_squared(edge)
+                if lengthSquared > 0 {
+                    let fraction = min(1, max(0, simd_dot(target - startPoint, edge) / lengthSquared))
+                    let distance = simd_distance_squared(target, startPoint + fraction * edge)
+                    if distance < bestDistance {
+                        bestDistance = distance
+                        best = from + fraction * (endProgress - from)
+                    }
+                    if fraction < 1 { break }
+                }
+                from = endProgress
+                segment += direction
+            }
+        }
+        setProgress(best)
     }
 
     func setProgress(_ value: Float) {
@@ -67,10 +107,10 @@ final class WaveTrack {
         ball.position = point(at: progress)
     }
 
-    /// The cutoff comes from where the ball sits on the resting curve, not from the vibrating one,
-    /// so the string moving never changes the sound by itself.
-    var cutoff: Float {
-        (baseHeight(at: progress) + amplitude) / (2 * amplitude)
+    /// Use the resting curve so the rail's animation never changes the volume on its own.
+    var volume: Double {
+        let height = (baseHeight(at: progress) + amplitude) / (2 * amplitude)
+        return 0.05 + 0.55 * Double(height)
     }
 
     func animate(deltaTime: Float, reduceMotion: Bool) {
@@ -83,7 +123,7 @@ final class WaveTrack {
         } else {
             isSettled = false
         }
-        wavePhase += deltaTime * 2 * .pi * (0.7 + 1.3 * activity)
+        wavePhase += deltaTime * 2 * .pi * (0.35 + 0.55 * activity)
         updateRail()
         ball.position = point(at: progress)
     }

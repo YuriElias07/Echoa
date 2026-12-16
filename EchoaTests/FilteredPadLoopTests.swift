@@ -8,6 +8,23 @@ struct FilteredPadLoopTests {
     // Long enough for the 100 ms fade-in to finish before the measured half starts.
     private let frameCount: AVAudioFrameCount = 16_384
 
+    @Test func crossfadeMakesTheLoopWrapAtAdjacentSourceFrames() throws {
+        let toneBuffer = try tone(frequency: 300)
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).caf")
+        defer { try? FileManager.default.removeItem(at: url) }
+        try AVAudioFile(forWriting: url, settings: toneBuffer.format.settings).write(from: toneBuffer)
+        var mono = try MonoSamples(url: url)
+        let seam = mono.samples.count - 480
+        let expectedFirst = mono.samples[seam]
+        let expectedLast = mono.samples[seam - 1]
+        let afterBlend = mono.samples[480]
+        mono.blendLoopSeam(seconds: 0.01)
+        #expect(mono.samples.count == seam)
+        #expect(mono.samples.first == expectedFirst)
+        #expect(mono.samples.last == expectedLast)
+        #expect(mono.samples[480] == afterBlend)
+    }
+
     @Test func openCutoffPreservesInput() throws {
         // Quiet enough to stay below the limiter, so only the filter is under test.
         let source = try tone(frequency: 6_000, amplitude: 0.5)
