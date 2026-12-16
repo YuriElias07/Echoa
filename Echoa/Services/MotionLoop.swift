@@ -1,17 +1,13 @@
 import AVFAudio
-import RealityKit
 import Synchronization
 
-/// A sound that plays only as far as something has moved. Moving across the whole range plays it once,
-/// moving half as far plays half of it, and stopping stops it where it is. It always plays forward,
-/// whichever way the thing moves.
-///
-/// The pitch never changes. The sound is played in short overlapping grains, each at the recording's own
-/// speed and starting wherever the movement has got to, so moving faster or slower only changes how
-/// much of the recording is skipped or repeated, not how high or low it sounds.
+/// Plays a recording or a synthesized soft string as an object moves.
 nonisolated final class MotionLoop: AudibleLoop, @unchecked Sendable {
     private static let attackStep: Float = 1 / 2_400
     private static let releaseStep: Float = 1 / 9_600
+    private static let stringReleaseStep: Float = 1 / 4_800
+    /// Keep the note steady across small gaps in hand tracking (75 ms at 48 kHz).
+    private static let stringHoldFrames = 3_600
     /// The playhead closes the gap to the movement over about 100 ms, which smooths out the hand's small steps.
     private static let catchUpFrames = 4_800.0
     /// The playhead can move at most this many times faster than the recording.
@@ -28,7 +24,11 @@ nonisolated final class MotionLoop: AudibleLoop, @unchecked Sendable {
         static let finished = MotionLoop.grainLength
     }
 
-    private let samples: [Float]
+    private enum Timbre {
+        case recording([Float], Double)
+        case softString
+    }
+    private let timbre: Timbre
     private let playbackStep: Double
     private let travelled = Atomic<Double>(0)
     private let isAudible = Atomic<Bool>(false)
@@ -40,6 +40,10 @@ nonisolated final class MotionLoop: AudibleLoop, @unchecked Sendable {
     private var grainB = Grain()
     private var hopCounter = 0
     private var envelope: Float = 0
+    private var phase = 0.0
+    private var bowPhase = 0.0
+    private var lastStringTravel = 0.0
+    private var stringHoldRemaining = 0
     private var echo: EchoTail
 
     init(
@@ -51,14 +55,25 @@ nonisolated final class MotionLoop: AudibleLoop, @unchecked Sendable {
         self.makeupGain = makeupGain
         echo = EchoTail(feedback: echoFeedback, level: echoLevel)
         let mono = try MonoSamples(url: url)
-        samples = mono.samples
+        timbre = .recording(mono.samples, mono.playbackStep)
         playbackStep = mono.playbackStep
         window = (0..<Self.grainLength).map { 0.5 * (1 - cos(2 * .pi * Float($0) / Float(Self.grainLength))) }
     }
 
+    private init(makeupGain: Float) {
+        self.makeupGain = makeupGain
+        timbre = .softString
+        playbackStep = 1
+        echo = EchoTail(feedback: 0)
+        window = []
+    }
+
+    static func softString(makeupGain: Float) -> MotionLoop { MotionLoop(makeupGain: makeupGain) }
+
     /// How far the sound should have played, as a fraction of the recording. It only ever grows:
     /// 1 means once through, 2.5 means two and a half times through.
     func setTravelled(_ fraction: Double) {
+        guard fraction.isFinite, fraction >= 0 else { return }
         travelled.store(fraction, ordering: .relaxed)
     }
 
@@ -66,19 +81,24 @@ nonisolated final class MotionLoop: AudibleLoop, @unchecked Sendable {
         isAudible.store(value, ordering: .relaxed)
     }
 
-    func render(_ output: UnsafeMutablePointer<AudioBufferList>, frames: Int) -> OSStatus {
+    func render(_ output: UnsafeMutablePointer<AudioBufferList>, frames: Int, ceiling: Float = 1) -> OSStatus {
         let buffers = UnsafeMutableAudioBufferListPointer(output)
         guard buffers.count == 1, let destination = buffers[0].mData?.assumingMemoryBound(to: Float.self) else {
             return kAudio_ParamError
         }
         let audible = isAudible.load(ordering: .relaxed)
+        let amountTravelled = travelled.load(ordering: .relaxed)
+        guard case .recording(let samples, _) = timbre else {
+            renderString(into: destination, frames: frames, travel: amountTravelled, audible: audible, ceiling: ceiling)
+            return noErr
+        }
         let count = Double(samples.count)
         let last = samples.count - 1
-        let target = travelled.load(ordering: .relaxed) * count
+        let target = amountTravelled * count
         for frame in 0..<frames {
             let remaining = target - position
             var speed = 0.0
-            if remaining >= 1 {
+            if remaining > 1 {
                 speed = min(remaining / Self.catchUpFrames, Self.maxSpeed) * playbackStep
             } else {
                 position = target
@@ -98,10 +118,9 @@ nonisolated final class MotionLoop: AudibleLoop, @unchecked Sendable {
             let wantsSample = envelope > 0
             let older = advance(&grainA, count: count, last: last, wantsSample: wantsSample)
             let newer = advance(&grainB, count: count, last: last, wantsSample: wantsSample)
-            let dry = (older + newer) * envelope
+            let sample = (older + newer) * envelope
             position += speed
-            // The echo keeps ringing after the movement stops, until the player itself is stopped.
-            destination[frame] = SoftLimiter.process(echo.process(dry) * makeupGain)
+            destination[frame] = SoftLimiter.process(echo.process(sample) * makeupGain, ceiling: ceiling)
         }
         return noErr
     }
@@ -111,6 +130,7 @@ nonisolated final class MotionLoop: AudibleLoop, @unchecked Sendable {
         guard grain.age < Self.grainLength else { return 0 }
         defer { grain.age += 1 }
         guard wantsSample else { return 0 }
+        guard case .recording(let samples, _) = timbre else { return 0 }
         let wrapped = (grain.start + Double(grain.age) * playbackStep).truncatingRemainder(dividingBy: count)
         let index = min(Int(wrapped), last)
         let nextIndex = (index + 1) % samples.count
@@ -118,9 +138,33 @@ nonisolated final class MotionLoop: AudibleLoop, @unchecked Sendable {
         return value * window[grain.age]
     }
 
-    func renderHandler() -> Audio.GeneratorRenderHandler {
-        { @Sendable [self] _, _, frameCount, output in
-            render(output, frames: Int(frameCount))
+    private func renderString(
+        into destination: UnsafeMutablePointer<Float>, frames: Int, travel: Double, audible: Bool, ceiling: Float
+    ) {
+        if !audible || travel < lastStringTravel {
+            stringHoldRemaining = 0
+        } else if travel > lastStringTravel {
+            stringHoldRemaining = Self.stringHoldFrames
+        }
+        lastStringTravel = travel
+
+        let pitch = 440.0 * pow(2, 3.0 / 12.0)
+        let phaseStep = 2 * Double.pi * pitch / 48_000
+        let bowStep = 2 * Double.pi * 4.1 / 48_000
+        for frame in 0..<frames {
+            let isSounding = stringHoldRemaining > 0
+            if isSounding { stringHoldRemaining -= 1 }
+            envelope = min(1, max(0, envelope + (isSounding ? Self.attackStep : -Self.stringReleaseStep)))
+            guard envelope > 0 else {
+                destination[frame] = 0
+                continue
+            }
+            phase += phaseStep
+            bowPhase += bowStep
+            let bow = 0.5 + 0.5 * sin(bowPhase)
+            let warmth = sin(phase) + (0.27 + 0.08 * bow) * sin(2 * phase) + 0.10 * sin(3 * phase)
+            let sample = Float(warmth * 0.22) * envelope * makeupGain
+            destination[frame] = SoftLimiter.process(sample, ceiling: ceiling)
         }
     }
 }

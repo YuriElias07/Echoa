@@ -2,12 +2,13 @@ import RealityKit
 import UIKit
 import simd
 
-/// An orange arc with a ball that slides along it. The sound plays as far as the ball has travelled,
+/// An arc with a ball that slides along it. The sound plays as far as the ball has travelled,
 /// in either direction: all the way along the arc plays it once, and stopping stops it.
 @MainActor
 final class HauntingArc {
     let root = Entity()
     private let ball: ModelEntity
+    var audioEmitter: Entity { ball }
     private let start = SIMD2<Float>(0.0, -0.34)
     private let control = SIMD2<Float>(0.30, 0.04)
     private let end = SIMD2<Float>(-0.12, 0.34)
@@ -25,23 +26,20 @@ final class HauntingArc {
     private var anchor: Float = 0.5
 
     init() {
-        func paint(_ red: CGFloat, _ green: CGFloat, _ blue: CGFloat, roughness: Float) -> PhysicallyBasedMaterial {
-            .echoa(UIColor(red: red, green: green, blue: blue, alpha: 1), roughness: roughness)
-        }
-        let orange = paint(0.96, 0.52, 0.12, roughness: 0.32)
-        let green = paint(0.40, 0.72, 0.62, roughness: 0.5)
-        let gray = paint(0.62, 0.64, 0.64, roughness: 0.55)
-        let yellow = paint(0.98, 0.86, 0.30, roughness: 0.4)
-        let red = paint(0.88, 0.18, 0.16, roughness: 0.34)
-        let blue = paint(0.08, 0.22, 0.62, roughness: 0.3)
+        let railMaterial = PhysicallyBasedMaterial.echoa(SoundObjectPalette.plum, roughness: 0.32)
+        let wedgeMaterial = PhysicallyBasedMaterial.echoa(SoundObjectPalette.indigo, roughness: 0.5)
+        let slabMaterial = PhysicallyBasedMaterial.echoa(SoundObjectPalette.lilac, roughness: 0.55)
+        let capMaterial = PhysicallyBasedMaterial.echoa(SoundObjectPalette.pistachio, roughness: 0.4)
+        let trimMaterial = PhysicallyBasedMaterial.echoa(SoundObjectPalette.petrol, roughness: 0.34)
+        let ballMaterial = PhysicallyBasedMaterial.echoa(SoundObjectPalette.apricot, roughness: 0.3)
 
-        ball = ModelEntity(mesh: .generateCylinder(height: 0.03, radius: 0.058), materials: [blue])
+        ball = ModelEntity(mesh: .generateCylinder(height: 0.03, radius: 0.058), materials: [ballMaterial])
         ball.orientation = simd_quatf(angle: .pi / 2, axis: [1, 0, 0])
         ball.name = "haunting-ball"
 
         let curve = (0...96).map { point(at: Float($0) / 96) }
         if let mesh = TubeMesh.make(points: curve, radius: 0.022) {
-            root.addChild(ModelEntity(mesh: mesh, materials: [orange]))
+            root.addChild(ModelEntity(mesh: mesh, materials: [railMaterial]))
         }
         let ringCenter = point(at: 0.58) + [0.03, 0, 0]
         let ring = (0...32).map { step -> SIMD3<Float> in
@@ -49,21 +47,23 @@ final class HauntingArc {
             return ringCenter + [0.03 * cos(angle), 0.03 * sin(angle), 0]
         }
         if let mesh = TubeMesh.make(points: ring, radius: 0.006, sides: 8) {
-            root.addChild(ModelEntity(mesh: mesh, materials: [red]))
+            root.addChild(ModelEntity(mesh: mesh, materials: [trimMaterial]))
         }
 
-        let wedge = ModelEntity(mesh: .generateBox(size: [0.20, 0.06, 0.14], cornerRadius: 0.006), materials: [green])
+        let wedge = ModelEntity(mesh: .generateBox(size: [0.20, 0.06, 0.14], cornerRadius: 0.006),
+                               materials: [wedgeMaterial])
         wedge.position = [0.0, -0.375, 0]
         root.addChild(wedge)
-        let slab = ModelEntity(mesh: .generateBox(size: [0.20, 0.012, 0.14]), materials: [gray])
+        let slab = ModelEntity(mesh: .generateBox(size: [0.20, 0.012, 0.14]), materials: [slabMaterial])
         slab.position = [0.0, -0.339, 0]
         root.addChild(slab)
 
-        let cone = ModelEntity(mesh: .generateCone(height: 0.075, radius: 0.05), materials: [red])
+        let cone = ModelEntity(mesh: .generateCone(height: 0.075, radius: 0.05), materials: [trimMaterial])
         cone.position = [end.x - 0.01, end.y + 0.075, 0]
         cone.orientation = simd_quatf(angle: .pi, axis: [0, 0, 1])
         root.addChild(cone)
-        let box = ModelEntity(mesh: .generateBox(size: [0.13, 0.07, 0.06], cornerRadius: 0.006), materials: [yellow])
+        let box = ModelEntity(mesh: .generateBox(size: [0.13, 0.07, 0.06], cornerRadius: 0.006),
+                               materials: [capMaterial])
         box.position = [end.x - 0.01, end.y + 0.15, 0]
         root.addChild(box)
 
@@ -91,6 +91,11 @@ final class HauntingArc {
             if distance < best.distance { best = (distance, candidate) }
         }
         return best.parameter
+    }
+
+    func playOpeningStroke() {
+        let stroke: Float = 0.035
+        setProgress(progress + stroke <= range.upperBound ? progress + stroke : progress - stroke)
     }
 
     func setProgress(_ value: Float) {

@@ -1,5 +1,4 @@
 import AVFAudio
-import RealityKit
 import Synchronization
 
 /// A mono loop rendered as a point source by RealityKit.
@@ -22,6 +21,7 @@ nonisolated final class FilteredPadLoop: AudibleLoop, @unchecked Sendable {
     init(
         url: URL,
         minimumCutoffHz: Float = 180,
+        crossfadeSeconds: Double = 0,
         echoFeedback: Float = 0,
         echoLevel: Float = EchoTail.defaultLevel,
         makeupGain: Float = 1
@@ -29,7 +29,8 @@ nonisolated final class FilteredPadLoop: AudibleLoop, @unchecked Sendable {
         self.makeupGain = makeupGain
         self.minimumCutoffHz = minimumCutoffHz
         echo = EchoTail(feedback: echoFeedback, level: echoLevel)
-        let mono = try MonoSamples(url: url)
+        var mono = try MonoSamples(url: url)
+        mono.blendLoopSeam(seconds: crossfadeSeconds)
         samples = mono.samples
         playbackStep = mono.playbackStep
     }
@@ -43,7 +44,7 @@ nonisolated final class FilteredPadLoop: AudibleLoop, @unchecked Sendable {
         isAudible.store(value, ordering: .relaxed)
     }
 
-    func render(_ output: UnsafeMutablePointer<AudioBufferList>, frames: Int) -> OSStatus {
+    func render(_ output: UnsafeMutablePointer<AudioBufferList>, frames: Int, ceiling: Float = 1) -> OSStatus {
         let buffers = UnsafeMutableAudioBufferListPointer(output)
         guard buffers.count == 1, let destination = buffers[0].mData?.assumingMemoryBound(to: Float.self) else {
             return kAudio_ParamError
@@ -59,16 +60,11 @@ nonisolated final class FilteredPadLoop: AudibleLoop, @unchecked Sendable {
             firstStage += coefficient * (input - firstStage)
             secondStage += coefficient * (firstStage - secondStage)
             envelope = min(1, max(0, envelope + gainStep))
-            destination[frame] = SoftLimiter.process(echo.process(secondStage * envelope) * makeupGain)
+            let sample = echo.process(secondStage * envelope) * makeupGain
+            destination[frame] = SoftLimiter.process(sample, ceiling: ceiling)
             cursor += playbackStep
-            if cursor >= Double(samples.count) { cursor -= Double(samples.count) }
+            if cursor >= Double(samples.count) { cursor.formTruncatingRemainder(dividingBy: Double(samples.count)) }
         }
         return noErr
-    }
-
-    func renderHandler() -> Audio.GeneratorRenderHandler {
-        { @Sendable [self] _, _, frameCount, output in
-            render(output, frames: Int(frameCount))
-        }
     }
 }

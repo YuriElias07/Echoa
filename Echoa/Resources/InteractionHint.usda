@@ -1,0 +1,152 @@
+#usda 1.0
+(
+    defaultPrim = "Root"
+    metersPerUnit = 1
+    upAxis = "Y"
+)
+
+def Xform "Root"
+{
+    def Material "InteractionHint"
+    {
+        color3f inputs:tint = (1, 1, 1)
+        float inputs:roughness = 0.5
+        float inputs:enabled = 0
+        float3 inputs:travel = (0, 0, 0)
+        float3 inputs:scale = (1, 1, 1)
+        float3 inputs:pivot = (0, 0, 0)
+        float inputs:degrees = 0
+        token outputs:mtlx:surface.connect = </Root/InteractionHint/Surface.outputs:out>
+        token outputs:realitykit:vertex.connect = </Root/InteractionHint/Motion.outputs:out>
+
+        def Shader "Surface"
+        {
+            uniform token info:id = "ND_realitykit_pbr_surfaceshader"
+            color3f inputs:baseColor.connect = </Root/InteractionHint.inputs:tint>
+            float inputs:roughness.connect = </Root/InteractionHint.inputs:roughness>
+            token outputs:out
+        }
+
+        # The system restarts this clock on hover entry. Saturate at pi so
+        # sin(phase)^2 makes just one out-and-back movement in 0.44 seconds.
+        def Shader "Hover"
+        {
+            uniform token info:id = "ND_realitykit_hover_state"
+            float outputs:timeSinceHoverStart
+            float outputs:intensity
+        }
+        def Shader "Phase"
+        {
+            uniform token info:id = "ND_multiply_float"
+            float inputs:in1.connect = </Root/InteractionHint/Hover.outputs:timeSinceHoverStart>
+            float inputs:in2 = 7.1399833
+            float outputs:out
+        }
+        def Shader "Once"
+        {
+            uniform token info:id = "ND_clamp_float"
+            float inputs:in.connect = </Root/InteractionHint/Phase.outputs:out>
+            float inputs:low = 0
+            float inputs:high = 3.14159265
+            float outputs:out
+        }
+        def Shader "Sine"
+        {
+            uniform token info:id = "ND_sin_float"
+            float inputs:in.connect = </Root/InteractionHint/Once.outputs:out>
+            float outputs:out
+        }
+        def Shader "Ease"
+        {
+            uniform token info:id = "ND_multiply_float"
+            float inputs:in1.connect = </Root/InteractionHint/Sine.outputs:out>
+            float inputs:in2.connect = </Root/InteractionHint/Sine.outputs:out>
+            float outputs:out
+        }
+        def Shader "Strength"
+        {
+            uniform token info:id = "ND_multiply_float"
+            float inputs:in1.connect = </Root/InteractionHint/Hover.outputs:intensity>
+            float inputs:in2.connect = </Root/InteractionHint.inputs:enabled>
+            float outputs:out
+        }
+        def Shader "Pulse"
+        {
+            uniform token info:id = "ND_multiply_float"
+            float inputs:in1.connect = </Root/InteractionHint/Ease.outputs:out>
+            float inputs:in2.connect = </Root/InteractionHint/Strength.outputs:out>
+            float outputs:out
+        }
+        def Shader "Slide"
+        {
+            uniform token info:id = "ND_multiply_vector3FA"
+            float3 inputs:in1.connect = </Root/InteractionHint.inputs:travel>
+            float inputs:in2.connect = </Root/InteractionHint/Pulse.outputs:out>
+            float3 outputs:out
+        }
+
+        # Rotate the three non-uniformly scaled blades about their common hub.
+        def Shader "Angle"
+        {
+            uniform token info:id = "ND_multiply_float"
+            float inputs:in1.connect = </Root/InteractionHint.inputs:degrees>
+            float inputs:in2.connect = </Root/InteractionHint/Pulse.outputs:out>
+            float outputs:out
+        }
+        def Shader "Position"
+        {
+            uniform token info:id = "ND_position_vector3"
+            uniform string inputs:space = "object"
+            float3 outputs:out
+        }
+        def Shader "Relative"
+        {
+            uniform token info:id = "ND_subtract_vector3"
+            float3 inputs:in1.connect = </Root/InteractionHint/Position.outputs:out>
+            float3 inputs:in2.connect = </Root/InteractionHint.inputs:pivot>
+            float3 outputs:out
+        }
+        def Shader "Scaled"
+        {
+            uniform token info:id = "ND_multiply_vector3"
+            float3 inputs:in1.connect = </Root/InteractionHint/Relative.outputs:out>
+            float3 inputs:in2.connect = </Root/InteractionHint.inputs:scale>
+            float3 outputs:out
+        }
+        def Shader "Turn"
+        {
+            uniform token info:id = "ND_rotate3d_vector3"
+            float3 inputs:in.connect = </Root/InteractionHint/Scaled.outputs:out>
+            float inputs:amount.connect = </Root/InteractionHint/Angle.outputs:out>
+            float3 inputs:axis = (0, 0, 1)
+            float3 outputs:out
+        }
+        def Shader "Delta"
+        {
+            uniform token info:id = "ND_subtract_vector3"
+            float3 inputs:in1.connect = </Root/InteractionHint/Turn.outputs:out>
+            float3 inputs:in2.connect = </Root/InteractionHint/Scaled.outputs:out>
+            float3 outputs:out
+        }
+        def Shader "Unscaled"
+        {
+            uniform token info:id = "ND_divide_vector3"
+            float3 inputs:in1.connect = </Root/InteractionHint/Delta.outputs:out>
+            float3 inputs:in2.connect = </Root/InteractionHint.inputs:scale>
+            float3 outputs:out
+        }
+        def Shader "Offset"
+        {
+            uniform token info:id = "ND_add_vector3"
+            float3 inputs:in1.connect = </Root/InteractionHint/Unscaled.outputs:out>
+            float3 inputs:in2.connect = </Root/InteractionHint/Slide.outputs:out>
+            float3 outputs:out
+        }
+        def Shader "Motion"
+        {
+            uniform token info:id = "ND_realitykit_geometrymodifier_2_0_vertexshader"
+            float3 inputs:modelPositionOffset.connect = </Root/InteractionHint/Offset.outputs:out>
+            token outputs:out
+        }
+    }
+}

@@ -20,22 +20,22 @@ struct EchoaTests {
         #expect(model.layers.allSatisfy { !$0.isOn })
     }
 
-    @Test func ambientRoomPlaysAtLaunchAndStaysIdempotent() {
+    @Test func ambientRoomPlaysAtLaunchAndStaysIdempotent() async {
         let ambient = AmbientRoomPlayer()
 
-        #expect(ambient.start())
-        #expect(ambient.start())
+        #expect(await ambient.start())
+        #expect(await ambient.start())
     }
 
-    @Test func waveTrackVibratesWithoutChangingCutoffAndSettlesWhenOff() {
+    @Test func waveTrackVibratesWithoutChangingVolumeAndSettlesWhenOff() {
         let track = WaveTrack()
         track.setProgress(0.3)
-        let cutoff = track.cutoff
+        let volume = track.volume
         let rest = track.ball.position
 
         track.activityTarget = 1
         for _ in 0..<30 { track.animate(deltaTime: 0.033, reduceMotion: false) }
-        #expect(track.cutoff == cutoff)
+        #expect(track.volume == volume)
         #expect(simd_distance(track.ball.position, rest) > 0.001)
 
         track.activityTarget = 0
@@ -43,30 +43,39 @@ struct EchoaTests {
         #expect(simd_distance(track.ball.position, rest) < 0.0001)
     }
 
-    @Test func hauntingLayerFollowsMovementWithMoreReverbThanThePads() throws {
+    @Test func pinwheelLoopsWindWithMoreReverbThanThePads() throws {
         let layers = AppViewModel().layers
-        let haunting = try #require(layers.first { $0.id == 3 })
+        let pinwheel = try #require(layers.first { $0.id == 3 })
         let pad = try #require(layers.first { $0.id == 0 })
 
-        #expect(haunting.playback == .followsMovement)
+        #expect(pinwheel.playback == .filtered(minimumCutoffHz: 900))
         #expect(pad.playback == .filtered(minimumCutoffHz: 180))
-        #expect(haunting.reverbLevel > pad.reverbLevel)
+        #expect(pinwheel.reverbLevel > pad.reverbLevel)
     }
 
-    @Test func everyLayerHasAnEchoTailAndHauntingRingsLongest() throws {
+    @Test func waveAndPinwheelBypassDelayWhileThePinwheelKeepsItsRoomReverb() throws {
         let layers = AppViewModel().layers
-        let haunting = try #require(layers.first { $0.id == 3 })
+        let pinwheel = try #require(layers.first { $0.id == 3 })
 
-        #expect(layers.allSatisfy { $0.echoFeedback > 0 && $0.echoFeedback < 1 })
-        #expect(layers.allSatisfy { haunting.echoFeedback >= $0.echoFeedback })
-        #expect(layers.allSatisfy { haunting.echoLevel >= $0.echoLevel })
-        #expect(layers.allSatisfy { haunting.reverbLevel >= $0.reverbLevel })
+        #expect(pinwheel.echoFeedback == 0)
+        #expect(pinwheel.reverbLevel == -3)
+        let wave = try #require(layers.first { $0.id == 1 })
+        #expect(wave.echoFeedback == 0)
+        let otherLayers = layers.filter { $0.id != pinwheel.id && $0.id != wave.id }
+        #expect(otherLayers.allSatisfy { $0.echoFeedback > 0 && $0.echoFeedback < 1 })
     }
 
-    @Test func hauntingIsBoostedFourTimesInsideItsLoop() throws {
-        let haunting = try #require(AppViewModel().layers.first { $0.id == 3 })
-
-        #expect(abs(haunting.boostFactor - 4) < 0.01)
+    @Test func pinwheelTurnsAdjustTheWindInBothDirections() throws {
+        let layer = try #require(AppViewModel().layers.first { $0.id == 3 })
+        #expect(layer.filename == "windy")
+        #expect(layer.fileExtension == "wav")
+        #expect(layer.boostFactor == 1)
+        let pinwheel = Pinwheel()
+        let top: SIMD3<Float> = [0, 0.15, 0]
+        let right: SIMD3<Float> = [0.15, 0, 0]
+        #expect(abs(pinwheel.turn(from: top, to: right) - 0.5) < 0.001)
+        #expect(abs(pinwheel.turn(from: right, to: top) + 0.5) < 0.001)
+        #expect(pinwheel.turn(from: .zero, to: top) == 0)
     }
 
     @Test func volumeDecibelsFollowTheVolumeAndMuteAtZero() {
@@ -82,25 +91,27 @@ struct EchoaTests {
         #expect(AppViewModel().layers.allSatisfy { $0.reverbLevel <= 0 })
     }
 
-    @Test func ambienceKeepsPlayingThroughTheImmersiveSpace() {
+    @Test func ambienceKeepsPlayingThroughTheImmersiveSpace() async {
         let model = AppViewModel()
-        model.startAmbientSound()
-        #expect(model.isAmbientPlaying)
+        await model.startAmbientSound()
+        #expect(await model.isAmbientPlaying)
 
         model.immersiveSpaceState = .open
-        #expect(model.isAmbientPlaying)
+        #expect(await model.isAmbientPlaying)
 
         model.immersiveSpaceState = .closed
-        #expect(model.isAmbientPlaying)
+        #expect(await model.isAmbientPlaying)
     }
 
-    @Test func layerEntityCarriesItsReverbSend() throws {
+    @Test func pinwheelEmitterCarriesItsReverbSend() throws {
         let scene = SpatialScene()
-        let haunting = try #require(AppViewModel().layers.first { $0.id == 3 })
+        let pinwheel = try #require(AppViewModel().layers.first { $0.id == 3 })
 
-        let audio = try #require(scene.makeLayer(haunting).components[SpatialAudioComponent.self])
+        let entity = scene.makeLayer(pinwheel)
+        let emitter = scene.audioEmitter(for: pinwheel.id, in: entity)
+        let audio = try #require(emitter.components[SpatialAudioComponent.self])
 
-        #expect(audio.reverbLevel == haunting.reverbLevel)
+        #expect(audio.reverbLevel == pinwheel.reverbLevel)
     }
 
     @Test func unavailableLayerKeepsItsState() throws {
